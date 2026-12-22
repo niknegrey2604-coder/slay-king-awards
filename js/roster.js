@@ -447,6 +447,18 @@ SLAY.BASE_NOMINATIONS = SLAY.NOMINATIONS.map((nom) => ({
   nominees: nom.nominees.map((row) => ({ ...row }))
 }));
 
+const VOTE_CURVE = [100, 74, 58, 48, 41, 35, 30, 26, 23, 20, 17.5, 15.5, 13.5, 12, 10.5, 9.2, 8, 7, 6, 5];
+
+function spreadNominationVotes(nominees, rand) {
+  const sorted = [...nominees].sort((a, b) => b.votes - a.votes);
+  const peak = 248000;
+  return sorted.map((row, index) => {
+    const weight = VOTE_CURVE[index] || 4;
+    const jitter = 0.99 + rand() * 0.02;
+    return { ...row, votes: Math.max(8000, Math.round(peak * (weight / 100) * jitter)) };
+  });
+}
+
 function pickUnique(rand, pool, count, taken) {
   const bag = pool.filter((id) => !taken.has(id));
   const out = [];
@@ -568,6 +580,7 @@ SLAY.applySeason = function applySeason(seed) {
       nom.nominees = nom.nominees.map((row, i) => ({ ...row, votes: votes[i] }));
       fillSpecialNomination(nom, rand, catalog);
     }
+    nom.nominees = spreadNominationVotes(nom.nominees, rand);
     return nom;
   });
   SLAY.SEASON_EVENTS = [

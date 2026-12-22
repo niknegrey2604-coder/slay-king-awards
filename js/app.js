@@ -141,7 +141,7 @@
     startSubs: 279000,
     duelSeries: { step: 0, max: 20, done: false, log: [] },
     campaignUsed: {},
-    logicRev: 9,
+    logicRev: 12,
     customDuo: null,
     customTrack: null
   });
@@ -486,6 +486,23 @@
     return Math.round(36000 + heat * 1500 + Math.log10(value) * 3800);
   }
 
+  function votesBelowTail(nomId) {
+    const rows = sortedNominees(nomId);
+    const tail = rows[rows.length - 1]?.votes || 18000;
+    return Math.max(4000, Math.round(tail * 0.84));
+  }
+
+  function votesForPopSlot(nomId, pop, skipId) {
+    const rows = sortedNominees(nomId).filter((row) => row.id !== skipId);
+    if (!rows.length) return 80000;
+    const slot = rows.filter((row) => SLAY.popularityOf(person(row.id)) > pop).length;
+    const above = rows[slot - 1];
+    const below = rows[slot];
+    if (above && below) return Math.round((above.votes + below.votes) / 2);
+    if (!above) return Math.round((rows[0].votes || 180000) * 1.08);
+    return votesBelowTail(nomId);
+  }
+
   function playerPop() {
     if (state.profile.kind === "custom") return state.career.pop || 55;
     return SLAY.popularityOf(currentPlayerPerson());
@@ -549,7 +566,7 @@
           .sort((a, b) => SLAY.popularityOf(b) - SLAY.popularityOf(a))[0];
         if (replacement) {
           row.id = replacement.id;
-          row.votes = Math.round(popularityVotesOf(replacement.subs, SLAY.popularityOf(replacement)) * 0.72);
+          row.votes = votesBelowTail(nom.id);
         }
         return;
       }
@@ -562,7 +579,7 @@
         weakest.id = myId;
         row = weakest;
       }
-      const target = popularityVotesOf(mySubs, playerPop()) + Math.round((state.hype || 0) * 2.4);
+      const target = votesForPopSlot(nom.id, playerPop(), myId) + Math.round((state.hype || 0) * 2.4);
       if (row.votes < target) row.votes = target;
     });
   }
@@ -584,12 +601,12 @@
         .filter((candidate) => !nomTags.length || (candidate.tags || []).some((tag) => nomTags.includes(tag)))
         .filter((candidate) => nom.id !== "queen" || candidate.gender === "f")
         .sort((a, b) => SLAY.popularityOf(b) - SLAY.popularityOf(a))[0];
-      const crushed = last.votes / total < 0.045;
+      const crushed = last.votes / total < 0.012;
       const outclassed = outsider && SLAY.popularityOf(outsider) > SLAY.popularityOf(lastPerson) + 8;
       if (outsider && (crushed || outclassed)) {
         const leaving = lastPerson?.name || last.id;
         last.id = outsider.id;
-        last.votes = Math.round(popularityVotesOf(outsider.subs, SLAY.popularityOf(outsider)) * 0.72);
+        last.votes = votesBelowTail(nom.id);
         if (Math.random() > 0.72) pushFeed(`${outsider.name} зашёл в «${nom.title}» вместо ${leaving}.`, "move");
       }
     });
@@ -1982,10 +1999,8 @@
       if (!list) return;
       state.prevRanks[nom.id] = rankIds(list);
       list.forEach((row) => {
-        const who = person(row.id);
-        const pull = Math.round(Math.sqrt(who?.subs || 120000) * 0.22);
-        const noise = Math.round((entropy() - 0.5) * 2800);
-        row.votes = Math.max(1500, row.votes + pull + noise);
+        const drift = 1 + (entropy() - 0.5) * 0.016;
+        row.votes = Math.max(1500, Math.round(row.votes * drift));
         if (row.id === playerId()) row.votes += Math.round((state.hype || 0) * 1.5 + Math.sqrt(Math.max(10000, playerSubs())) * 2.4);
       });
     });
@@ -2356,11 +2371,11 @@
       state.profile.personId = "";
       state.profile.nickname = "";
     }
-    if (state.logicRev !== 9) {
+    if (state.logicRev !== 12) {
       SLAY.NOMINATIONS.forEach((nom) => {
         state.rankings[nom.id] = nom.nominees.map((row) => ({ id: row.id, votes: row.votes }));
       });
-      state.logicRev = 9;
+      state.logicRev = 12;
     }
     if (state.onboarded) {
       ensureCustomSeasonEntries();
