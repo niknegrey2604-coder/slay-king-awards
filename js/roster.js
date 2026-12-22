@@ -1,6 +1,5 @@
 window.SLAY = window.SLAY || {};
 
-SLAY.SQUADS.world = { id: "world", name: "МИРОВАЯ СЦЕНА", color: "#7CFFB2", glow: "rgba(124,255,178,.4)" };
 SLAY.SQUADS.tiktok = { id: "tiktok", name: "TIKTOK", color: "#FF4D8D", glow: "rgba(255,77,141,.4)" };
 SLAY.SQUADS.kick = { id: "kick", name: "KICK", color: "#53FC18", glow: "rgba(83,252,24,.35)" };
 SLAY.SQUADS.music = { id: "music", name: "МУЗЫКА", color: "#C084FC", glow: "rgba(192,132,252,.4)" };
@@ -8,9 +7,7 @@ SLAY.SQUADS.sport = { id: "sport", name: "СПОРТ", color: "#38BDF8", glow: "
 SLAY.SQUADS.auto = { id: "auto", name: "АВТО", color: "#FB7185", glow: "rgba(251,113,133,.4)" };
 
 const REAL_META = {
-  mrbeast: { subs: 358000000, platform: "YouTube", genre: "Челленджи", tags: ["flex", "youtube", "show"] },
   a4: { subs: 46200000, platform: "YouTube", genre: "Челленджи", tags: ["flex", "youtube", "show", "audience"] },
-  ishowspeed: { subs: 41200000, platform: "YouTube", genre: "IRL", tags: ["irl", "youtube", "clips"] },
   kuplinov: { subs: 16800000, platform: "YouTube", genre: "Игры", tags: ["letsplay", "ded", "youtube", "mc"] },
   edison: { subs: 15400000, platform: "YouTube", genre: "Игры", tags: ["mc", "letsplay", "youtube", "audience"] },
   eeoneguy: { subs: 14100000, platform: "YouTube", genre: "Игры", tags: ["ded", "youtube", "letsplay"] },
@@ -19,7 +16,6 @@ const REAL_META = {
   plus100500: { subs: 10900000, platform: "YouTube", genre: "Юмор", tags: ["ded", "youtube", "review"] },
   marmok: { subs: 9800000, platform: "YouTube", genre: "Игры", tags: ["letsplay", "youtube", "clips"] },
   jove: { subs: 9100000, platform: "YouTube", genre: "Игры", tags: ["ded", "youtube", "letsplay"] },
-  pewdiepie: { subs: 8700000, platform: "YouTube", genre: "Игры", tags: ["youtube", "letsplay", "ded"] },
   exile: { subs: 8200000, platform: "YouTube", genre: "Челленджи", tags: ["youtube", "flex", "show", "irl", "king"] },
   brian: { subs: 7600000, platform: "YouTube", genre: "Юмор", tags: ["youtube", "letsplay", "clips"] },
   wylsa: { subs: 7100000, platform: "YouTube", genre: "Обзоры", tags: ["review", "youtube", "ded"] },
@@ -27,7 +23,6 @@ const REAL_META = {
   gerand: { subs: 6400000, platform: "YouTube", genre: "Игры", tags: ["youtube", "letsplay"] },
   coffi: { subs: 6100000, platform: "YouTube", genre: "Игры", tags: ["letsplay", "youtube"] },
   helix: { subs: 5800000, platform: "YouTube", genre: "Игры", tags: ["letsplay", "mc", "youtube"] },
-  kaicenat: { subs: 5500000, platform: "Twitch", genre: "IRL", tags: ["irl", "chat", "youtube"] },
   buster: { subs: 5200000, platform: "Twitch", genre: "Шоу", tags: ["king", "charisma", "flex", "clips", "host"] },
   evelone: { subs: 4900000, platform: "Twitch", genre: "Игры", tags: ["king", "cs", "cyber", "host"] },
   deepins: { subs: 4600000, platform: "Twitch", genre: "Игры", tags: ["king", "audience", "chat", "sleep"] },
@@ -108,10 +103,44 @@ const REAL_META = {
 };
 
 const EXTRA_REAL = [
-  { id: "mrbeast", name: "MrBeast", nick: "MrBeast", squad: "world", gender: "m", vibe: "Мировой король челленджей и безумных бюджетов.", quote: "Если приз большой, зал уже орёт." },
-  { id: "ishowspeed", name: "IShowSpeed", nick: "IShowSpeed", squad: "world", gender: "m", vibe: "Мировой IRL-ураган и вечный клип.", quote: "Скорость важнее тишины." },
-  { id: "pewdiepie", name: "PewDiePie", nick: "PewDiePie", squad: "world", gender: "m", vibe: "Легенда YouTube, которую знает весь мир.", quote: "Прайм можно пересматривать бесконечно." },
-  { id: "kaicenat", name: "Kai Cenat", nick: "KaiCenat", squad: "world", gender: "m", vibe: "Мировой стример, который собирает стадионы чата.", quote: "Чат — это тоже сцена." }
+  { id: "buzova", name: "Ольга Бузова", nick: "Buzova", squad: "show", gender: "f", subs: 24000000, platform: "YouTube", genre: "Шоу", vibe: "Шоу, скандалы и огромная русскоязычная аудитория.", quote: "Если зал орёт, значит я в эфире." },
+  { id: "kreed", name: "Егор Крид", nick: "Kreed", squad: "music", gender: "m", subs: 18000000, platform: "YouTube", genre: "Музыка", vibe: "Поп-звезда, клипы и вечный чарт.", quote: "Трек вышел — сезон тоже." },
+  { id: "timati", name: "Тимати", nick: "Timati", squad: "music", gender: "m", subs: 15000000, platform: "YouTube", genre: "Музыка", vibe: "Музыка, бизнес и большая сцена.", quote: "Империя строится не за один клип." },
+  { id: "milokhin", name: "Даня Милохин", nick: "Milokhin", squad: "tiktok", gender: "m", subs: 12000000, platform: "TikTok", genre: "Клипы", vibe: "TikTok-звезда, которую знает весь СНГ.", quote: "Один ролик — и ты уже в тренде." },
+  { id: "karna", name: "Карнавал", nick: "KarnaVal", squad: "tiktok", gender: "f", subs: 11000000, platform: "TikTok", genre: "Клипы", vibe: "TikTok, стиль и свой большой фандом.", quote: "Образ готов. Голос тоже." },
+  { id: "instasamka", name: "Инстасамка", nick: "Instasamka", squad: "music", gender: "f", subs: 9000000, platform: "YouTube", genre: "Музыка", vibe: "Треки, хайп и свой дерзкий прайм.", quote: "Если трек в чарте, статуэтка рядом." },
+  { id: "klavakoka", name: "Клава Кока", nick: "KlavaKoka", squad: "music", gender: "f", subs: 8500000, platform: "YouTube", genre: "Музыка", vibe: "Поп, клипы и узнаваемый голос.", quote: "Сцена любит тех, кто не молчит." },
+  { id: "miaboyka", name: "Миа Бойка", nick: "MiaBoyka", squad: "music", gender: "f", subs: 7800000, platform: "YouTube", genre: "Музыка", vibe: "Хайп-поп и свой большой YouTube.", quote: "Громко — значит заметно." },
+  { id: "ivleeva", name: "Настя Ивлеева", nick: "Ivleeva", squad: "show", gender: "f", subs: 7400000, platform: "YouTube", genre: "Шоу", vibe: "Шоу, юмор и большая русскоязычная сцена.", quote: "Если смешно, значит залетело." },
+  { id: "galich", name: "Ида Галич", nick: "Galich", squad: "show", gender: "f", subs: 6900000, platform: "YouTube", genre: "Шоу", vibe: "Интервью, юмор и свой YouTube-вайб.", quote: "Сначала разговор, потом хайп." },
+  { id: "hardplay", name: "Хард Плей", nick: "HardPlay", squad: "youtube", gender: "m", subs: 5600000, platform: "YouTube", genre: "Игры", vibe: "Летсплеи и олдскульный YouTube.", quote: "Ещё одна серия — и спать." },
+  { id: "slivki", name: "Сливки Шоу", nick: "SlivkiShow", squad: "youtube", gender: "m", subs: 5400000, platform: "YouTube", genre: "Юмор", vibe: "Скетчи и свой узнаваемый юмор.", quote: "Если смешно — ролик мой." },
+  { id: "macan", name: "MACAN", nick: "MACAN", squad: "music", gender: "m", subs: 5100000, platform: "YouTube", genre: "Музыка", vibe: "Треки, которые крутит весь чат.", quote: "Чат уже знает припев." },
+  { id: "zivert", name: "Zivert", nick: "Zivert", squad: "music", gender: "f", subs: 4700000, platform: "YouTube", genre: "Музыка", vibe: "Поп-сцена и большие клипы.", quote: "Клип вышел — зал уже поёт." },
+  { id: "monetochka", name: "Монеточка", nick: "Monetochka", squad: "music", gender: "f", subs: 4300000, platform: "YouTube", genre: "Музыка", vibe: "Свой голос и своя большая аудитория.", quote: "Песня важнее шума." },
+  { id: "morgen", name: "Моргенштерн", nick: "Morgenshtern", squad: "music", gender: "m", subs: 4000000, platform: "YouTube", genre: "Музыка", vibe: "Хайп, клипы и вечный скандальный прайм.", quote: "Если тихо — это не мой сезон." },
+  { id: "basta", name: "Баста", nick: "Basta", squad: "music", gender: "m", subs: 3700000, platform: "YouTube", genre: "Музыка", vibe: "Рэп-сцена и большая русскоязычная аудитория.", quote: "Сначала текст, потом корона." },
+  { id: "oxxxymiron", name: "Oxxxymiron", nick: "Oxxxymiron", squad: "music", gender: "m", subs: 3400000, platform: "YouTube", genre: "Музыка", vibe: "Баттлы, тексты и свой культ.", quote: "Слово может быть громче крика." },
+  { id: "noize", name: "Noize MC", nick: "NoizeMC", squad: "music", gender: "m", subs: 3100000, platform: "YouTube", genre: "Музыка", vibe: "Концерты, тексты и своя сцена.", quote: "Зал поёт вместе со мной." },
+  { id: "littlebig", name: "Little Big", nick: "LittleBig", squad: "music", gender: "m", subs: 2800000, platform: "YouTube", genre: "Музыка", vibe: "Клипы, которые разлетаются по всему СНГ.", quote: "Странно — значит заметно." },
+  { id: "eldzhey", name: "Элджей", nick: "Eldzhey", squad: "music", gender: "m", subs: 2500000, platform: "YouTube", genre: "Музыка", vibe: "Рэп, клипы и свой прайм.", quote: "Трек зашёл — чат уже мой." },
+  { id: "scriptonite", name: "Скриптонит", nick: "Scriptonite", squad: "music", gender: "m", subs: 2200000, platform: "YouTube", genre: "Музыка", vibe: "Казахстанская сцена и большой русскоязычный чарт.", quote: "Сначала звук, потом хайп." },
+  { id: "jahkhalib", name: "Jah Khalib", nick: "JahKhalib", squad: "music", gender: "m", subs: 2000000, platform: "YouTube", genre: "Музыка", vibe: "Хиты, которые знает весь СНГ.", quote: "Припев уже в чате." },
+  { id: "miyagi", name: "Miyagi", nick: "Miyagi", squad: "music", gender: "m", subs: 1850000, platform: "YouTube", genre: "Музыка", vibe: "Дуэтная сцена и свой узнаваемый звук.", quote: "Трек тихий, а зал громкий." },
+  { id: "bigbabytape", name: "Big Baby Tape", nick: "BigBabyTape", squad: "music", gender: "m", subs: 1600000, platform: "YouTube", genre: "Музыка", vibe: "Новая школа и свой фандом.", quote: "Если бит качает, сезон мой." },
+  { id: "kizaru", name: "Kizaru", nick: "Kizaru", squad: "music", gender: "m", subs: 1450000, platform: "YouTube", genre: "Музыка", vibe: "Свой культ и своя волна.", quote: "Меня либо любят, либо включают снова." },
+  { id: "gonefludd", name: "GONE.Fludd", nick: "GoneFludd", squad: "music", gender: "m", subs: 1300000, platform: "YouTube", genre: "Музыка", vibe: "Клауд-рэп и свой большой чат.", quote: "Облако тоже умеет орать." },
+  { id: "face", name: "FACE", nick: "FACE", squad: "music", gender: "m", subs: 1150000, platform: "YouTube", genre: "Музыка", vibe: "Рэп, клипы и свой прайм.", quote: "Если трек в тренде, я рядом." },
+  { id: "pharaoh", name: "Pharaoh", nick: "Pharaoh", squad: "music", gender: "m", subs: 980000, platform: "YouTube", genre: "Музыка", vibe: "Тёмная сцена и свой культ.", quote: "Сначала вайб, потом статуэтка." },
+  { id: "lsp", name: "ЛСП", nick: "LSP", squad: "music", gender: "m", subs: 860000, platform: "YouTube", genre: "Музыка", vibe: "Белорусская сцена и большой русскоязычный чат.", quote: "Песня уже ушла в народ." },
+  { id: "maxkorzh", name: "Макс Корж", nick: "MaxKorzh", squad: "music", gender: "m", subs: 740000, platform: "YouTube", genre: "Музыка", vibe: "Стадионы, Беларусь и свой культ.", quote: "Зал поёт громче колонок." },
+  { id: "niletto", name: "Niletto", nick: "Niletto", squad: "music", gender: "m", subs: 620000, platform: "YouTube", genre: "Музыка", vibe: "Поп-хиты и свой YouTube.", quote: "Если припев простой, его орёт весь зал." },
+  { id: "jony", name: "JONY", nick: "JONY", squad: "music", gender: "m", subs: 540000, platform: "YouTube", genre: "Музыка", vibe: "Лирика и свой большой фандом.", quote: "Тихий трек тоже может взять зал." },
+  { id: "hammali", name: "HammAli", nick: "HammAli", squad: "music", gender: "m", subs: 480000, platform: "YouTube", genre: "Музыка", vibe: "Дуэтная поп-сцена.", quote: "Хит не спрашивает разрешения." },
+  { id: "navai", name: "Navai", nick: "Navai", squad: "music", gender: "m", subs: 430000, platform: "YouTube", genre: "Музыка", vibe: "Поп-рэп и свой чарт.", quote: "Сначала трек, потом корона." },
+  { id: "poperechny", name: "Даня Поперечный", nick: "Poperechny", squad: "show", gender: "m", subs: 390000, platform: "YouTube", genre: "Стендап", vibe: "Стендап и свой большой YouTube.", quote: "Если зал смеётся, я уже победил." },
+  { id: "ptushkin", name: "Антон Птушкин", nick: "Ptushkin", squad: "youtube", gender: "m", subs: 350000, platform: "YouTube", genre: "Тревел", vibe: "Украинский тревел-YouTube, который смотрит весь СНГ.", quote: "Мир большой, а ролик всё равно мой." },
+  { id: "labelcom", name: "LABELCOM", nick: "LABELCOM", squad: "show", gender: "m", subs: 310000, platform: "YouTube", genre: "Шоу", vibe: "Подкасты и шоу русскоязычной сцены.", quote: "Сначала разговор, потом хайп." }
 ];
 
 const GEN_FIRST = ["Ника", "Лера", "Марк", "Тимур", "Соня", "Артём", "Мира", "Глеб", "Кира", "Рома", "Ева", "Даня", "Алина", "Саша", "Полина", "Илья", "Варя", "Матвей", "Лиза", "Егор"];
@@ -150,8 +179,8 @@ function hashSeed(value) {
 
 function tierOf(rank) {
   if (rank <= 15) return "LEGENDARY";
-  if (rank <= 60) return "EPIC";
-  if (rank <= 150) return "RARE";
+  if (rank <= 80) return "EPIC";
+  if (rank <= 250) return "RARE";
   return "RISING";
 }
 
@@ -167,18 +196,27 @@ function enrichReal(person) {
   };
 }
 
+SLAY.BASE_PEOPLE = SLAY.PEOPLE.map((person) => ({ ...person }));
+
 SLAY.generateFullRoster = function generateFullRoster() {
-  const known = SLAY.PEOPLE.map(enrichReal);
+  const known = SLAY.BASE_PEOPLE.map(enrichReal);
   EXTRA_REAL.forEach((item) => {
-    if (!known.some((p) => p.id === item.id)) known.push(enrichReal({ ...item, photo: "" }));
+    if (!known.some((p) => p.id === item.id)) {
+      known.push({
+        ...item,
+        photo: "",
+        tags: item.genre === "Музыка" ? ["music", "style"] : item.genre === "Клипы" ? ["clips", "break"] : ["show", "youtube"],
+        real: true
+      });
+    }
   });
   known.sort((a, b) => b.subs - a.subs);
 
   const used = new Set(known.map((p) => p.id));
   const generated = [];
-  const need = 300 - known.length;
+  const need = 500 - known.length;
   let n = 0;
-  while (known.length + generated.length < 300) {
+  while (known.length + generated.length < 500) {
     const first = GEN_FIRST[n % GEN_FIRST.length];
     const last = GEN_LAST[Math.floor(n / GEN_FIRST.length) % GEN_LAST.length];
     const suffix = n >= GEN_FIRST.length * GEN_LAST.length ? String(n) : "";
@@ -194,9 +232,9 @@ SLAY.generateFullRoster = function generateFullRoster() {
         squad: GEN_SQUADS[n % GEN_SQUADS.length],
         photo: "",
         gender: n % 3 === 0 ? "f" : "m",
-        vibe: `${genre}-автор на ${platform}. Свой чат, свой прайм и шанс выстрелить в номинациях.`,
+        vibe: `${genre}-автор из СНГ на ${platform}. Свой чат, свой прайм и шанс выстрелить в номинациях.`,
         quote: "Меня ещё не все знают. Но сезон длинный.",
-        subs: Math.round(268000 - ((generated.length + 1) / Math.max(need, 1)) * 148000),
+        subs: Math.round(268000 - ((generated.length + 1) / Math.max(need, 1)) * 188000),
         platform,
         genre,
         tags: TAG_BY_GENRE[genre],
@@ -209,6 +247,7 @@ SLAY.generateFullRoster = function generateFullRoster() {
 
   const roster = [...known, ...generated]
     .sort((a, b) => b.subs - a.subs)
+    .slice(0, 500)
     .map((person, index) => ({
       ...person,
       rank: index + 1,
@@ -254,7 +293,36 @@ SLAY.NOM_TAGS = {
   host: ["host", "show"],
   minecraftshow: ["show"],
   letsplay: ["letsplay"],
-  review: ["review"]
+  review: ["review"],
+  donat: ["audience", "chat", "king"],
+  drama: ["fail", "agent", "charisma"],
+  memebreak: ["clips", "break"],
+  twitchchat: ["chat", "king"],
+  ytclip: ["clips", "youtube"],
+  business: ["flex", "youtube", "show"],
+  tiktokopen: ["clips", "break"],
+  loyal: ["collab", "chat"],
+  nerves: ["tilt", "cs", "dota"],
+  podcast: ["host", "show", "chat"]
+};
+
+SLAY.rebuildCatalog = function rebuildCatalog(edits = {}, extras = []) {
+  const base = SLAY.generateFullRoster().map((person) => ({ ...person, ...(edits[person.id] || {}) }));
+  extras.forEach((extra) => {
+    if (!base.some((p) => p.id === extra.id)) base.push({ ...extra, real: false, round: true });
+  });
+  const roster = base.sort((a, b) => (b.subs || 0) - (a.subs || 0)).map((person, index) => ({
+    ...person,
+    rank: index + 1,
+    tier: person.tier || tierOf(index + 1)
+  }));
+  for (let i = 1; i < roster.length; i += 1) {
+    if (roster[i].subs >= roster[i - 1].subs) roster[i].subs = roster[i - 1].subs - 1;
+  }
+  SLAY.CATALOG = roster;
+  SLAY.PEOPLE = roster;
+  SLAY.PLAYABLE_IDS = ["niknegrey", ...roster.filter((p) => p.id !== "niknegrey").map((p) => p.id)];
+  return roster;
 };
 
 SLAY.BASE_NOMINATIONS = SLAY.NOMINATIONS.map((nom) => ({

@@ -398,6 +398,22 @@ input:focus, select:focus { border-color: var(--cyan); }
   padding: 10px; border-radius: 16px; background: rgba(7,7,9,.28);
 }
 .pager { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.live-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px;
+  background: rgba(255,255,255,.06); font-size: 12px;
+}
+.live-pill i {
+  width: 8px; height: 8px; border-radius: 50%; background: #ff3b5c;
+  box-shadow: 0 0 10px #ff3b5c; animation: pulse 1.1s infinite;
+}
+.energy-bar { height: 10px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin: 8px 0 14px; }
+.energy-bar i { display: block; height: 100%; background: linear-gradient(90deg, #00f0ff, #b6ff3b); }
+.done-badge { display: inline-block; margin-top: 8px; color: #102000; background: var(--lime); border-radius: 999px; padding: 4px 8px; font-size: 11px; font-weight: 800; }
+.podium { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 12px; }
+.podium article { padding: 12px; text-align: center; }
+.toast.hot { animation: shake .45s linear; box-shadow: 0 0 24px rgba(245,197,66,.35); }
+.feed-item.open { outline: 1px solid var(--gold); }
 
 @media (max-width: 1100px) {
   .layout { grid-template-columns: 1fr; }

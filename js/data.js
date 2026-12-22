@@ -211,7 +211,13 @@ SLAY.NOMINATIONS = [
   nom("host", "ЛУЧШИЙ ВЕДУЩИЙ", "show", "Кто держал сцену, а не только микрофон.", ["niknegrey","satir","buster","ragovsky","exile","evelone","mazel","jesus","brian","koresh"], V),
   nom("minecraftshow", "ШОУ ГОДА", "show", "Формат, который хотелось смотреть целиком.", ["ragovsky","exile","a4","evelone","niknegrey","satir","leva","buster","frametamer","litvin"], V),
   nom("letsplay", "ЛЕТСПЛЕЙ ГОДА", "main", "Игра, комментарий и марафон, который не закрывают.", ["kuplinov","helix","coffi","marmok","fixeye","edison","yulik","dread","jesus","t2x2"], V),
-  nom("review", "ОБЗОР / НАУЧПОП ГОДА", "show", "Ролик, после которого хочется досмотреть до титров.", ["utopia","wylsa","oblomoff","badcomedian","stas","thebrain","nix","justns","chuck","niknegrey"], V)
+  nom("review", "ОБЗОР / НАУЧПОП ГОДА", "show", "Ролик, после которого хочется досмотреть до титров.", ["utopia","wylsa","oblomoff","badcomedian","stas","thebrain","nix","justns","chuck","niknegrey"], V),
+  nom("donat", "КОРОЛЬ ДОНАТОВ", "main", "Кто собрал самый громкий донат-движ сезона.", ["buster","zubarev","opka","deepins","bratishkin","sasavot","drake","mafanya","evelone","niknegrey"], V),
+  nom("drama", "ГЛАВНАЯ ДРАМА / БИФ", "meme", "Ссора, после которой чат не спал до утра.", ["satir","mafanya","buster","kussia","melstroy","ragovsky","evelone","exile","niknegrey","lixxx"], V),
+  nom("tiktokopen", "ОТКРЫТИЕ TIKTOK", "main", "Кто выстрелил из коротких роликов в большой сезон.", ["n3ko","ivanzolo","dilara","t2x2","anar","kuertov","gorilla","niknegrey","brian","leva"], V),
+  nom("loyal", "САМЫЙ ВЕРНЫЙ СКВАДУ", "squad", "Кто не сливал своих даже в самый громкий хайп.", ["koresh","evelone","frametamer","opka","gensyxa","exile","buster","paradeevich","niknegrey","strogo"], V),
+  nom("nerves", "ЖЕЛЕЗНЫЕ НЕРВЫ", "main", "Анти-тильт: холодная голова, когда чат уже орёт.", ["strogo","sky","chopper","sasavot","deepins","recrent","shadowkek","niknegrey","jesus","bratishkin"], V),
+  nom("podcast", "КОРОЛЬ ПОДКАСТОВ", "show", "Разговор, который дослушивают до конца.", ["satir","usachev","wylsa","jesus","khovansky","maddyson","niknegrey","ragovsky","utopia","badcomedian"], V)
 ];
 
 SLAY.ACHIEVEMENTS = [
@@ -228,7 +234,15 @@ SLAY.ACHIEVEMENTS = [
   { id: "photo", name: "Свой кадр", desc: "Загрузил своё фото или заменил портрет." },
   { id: "hype10k", name: "Хайп 10K", desc: "Накопил 10 000 очков хайпа." },
   { id: "social", name: "Медийщик", desc: "Выполнил 5 заданий студии." },
-  { id: "npc", name: "Продюсер", desc: "Создал своего фонового персонажа." }
+  { id: "npc", name: "Продюсер", desc: "Создал своего фонового персонажа." },
+  { id: "top50", name: "Покоритель ТОП-50", desc: "Поднялся в топ-50 каталога СНГ." },
+  { id: "battle-master", name: "Мастер баттлов", desc: "Закрыл турнирную сетку." },
+  { id: "million", name: "С нуля до миллиона", desc: "Набрал миллион подписчиков своим героем." },
+  { id: "undefeated", name: "Без единого поражения", desc: "Выиграл 5 дуэлей подряд." },
+  { id: "live-king", name: "Живой эфир", desc: "Пережил 10 live-тиков рейтинга." },
+  { id: "energy-hero", name: "Энерджайзер", desc: "Закрыл 5 карьерных действий." },
+  { id: "editor", name: "Редактор состава", desc: "Изменил карточку блогера." },
+  { id: "sim-run", name: "Симулятор сезона", desc: "Запустил церемонию без полного голосования." }
 ];
 
 SLAY.DILEMMAS = [

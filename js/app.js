@@ -1,5 +1,6 @@
 (() => {
-  const SAVE_KEY = "slay-king-awards-v3";
+  const SAVE_KEY = "slay-king-awards-v4";
+  const LEGACY_SAVE_KEY = "slay-king-awards-v3";
   const LAST_SEED_KEY = "slay-king-last-seed";
   const FAME_KEY = "slay-king-fame-v3";
   let squadById = {};
@@ -88,7 +89,7 @@
     playPage: 1,
     seasonSeed: "",
     soundOn: true,
-    career: { subs: 120000, actions: 0 },
+    career: { subs: 120000, actions: 0, energy: 100, done: {} },
     bracket: null,
     fameSaved: false,
     profile: {
@@ -121,11 +122,25 @@
     admin: false,
     npcs: [],
     social: { yt: 1200, tt: 860, tg: 540, energy: 100, tasks: 0 },
-    studioLog: []
+    studioLog: [],
+    bloggerEdits: {},
+    roundBloggers: [],
+    liveSubs: {},
+    subsDelta: 0,
+    liveLeft: 10,
+    liveTicks: 0,
+    cooldowns: {},
+    feedFilter: "all",
+    feedOpen: "",
+    battleWins: {},
+    duelScore: {},
+    nomSearch: ""
   });
 
   let state = load();
   let feedTimer = null;
+  let liveTimer = null;
+  let liveClock = null;
   let dilemmaLock = false;
   let ceremonyBusy = false;
 
@@ -137,17 +152,49 @@
     return allPeople().find((p) => p.id === id);
   }
 
+  function rerankCatalog() {
+    SLAY.CATALOG.sort((a, b) => (b.subs || 0) - (a.subs || 0));
+    SLAY.CATALOG.forEach((person, index) => {
+      person.rank = index + 1;
+      if (!person.round) person.tier = SLAY.tierOf(index + 1);
+    });
+    SLAY.PEOPLE = SLAY.CATALOG;
+    SLAY.PLAYABLE_IDS = ["niknegrey", ...SLAY.CATALOG.filter((p) => p.id !== "niknegrey").map((p) => p.id)];
+  }
+
+  function syncCatalog(s) {
+    SLAY.rebuildCatalog(s.bloggerEdits || {}, s.roundBloggers || []);
+    Object.entries(s.liveSubs || {}).forEach(([id, subs]) => {
+      const person = SLAY.CATALOG.find((item) => item.id === id);
+      if (person) person.subs = Number(subs) || person.subs;
+    });
+    rerankCatalog();
+  }
+
+  function injectRoundBloggers(s) {
+    (s.roundBloggers || []).forEach((blogger) => {
+      SLAY.NOMINATIONS.forEach((nom) => {
+        if (nom.type !== "person") return;
+        if (!["king", "break", "tiktokopen", "clips"].includes(nom.id)) return;
+        if (nom.nominees.some((row) => row.id === blogger.id)) return;
+        nom.nominees.push({ id: blogger.id, votes: 98000 });
+      });
+    });
+  }
+
   function bootSeason(s) {
     if (!s.seasonSeed) s.seasonSeed = SLAY.newSeasonSeed(localStorage.getItem(LAST_SEED_KEY));
     localStorage.setItem(LAST_SEED_KEY, s.seasonSeed);
+    syncCatalog(s);
     SLAY.applySeason(s.seasonSeed);
+    injectRoundBloggers(s);
     refreshMaps();
     return seedRankings(s);
   }
 
   function load() {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
       if (!raw) return bootSeason(defaultState());
       const parsed = JSON.parse(raw);
       const base = defaultState();
@@ -156,8 +203,14 @@
         ...parsed,
         profile: { ...base.profile, ...(parsed.profile || {}) },
         social: { ...base.social, ...(parsed.social || {}) },
-        career: { ...base.career, ...(parsed.career || {}) },
-        npcs: parsed.npcs || []
+        career: { ...base.career, ...(parsed.career || {}), done: { ...(parsed.career?.done || {}) } },
+        npcs: parsed.npcs || [],
+        bloggerEdits: parsed.bloggerEdits || {},
+        roundBloggers: parsed.roundBloggers || [],
+        liveSubs: parsed.liveSubs || {},
+        cooldowns: parsed.cooldowns || {},
+        battleWins: parsed.battleWins || {},
+        duelScore: parsed.duelScore || {}
       });
     } catch {
       return bootSeason(defaultState());
@@ -302,13 +355,14 @@
     return nomineeView(nom, nomineeId).people.some((p) => p && p.id === me);
   }
 
-  function toast(text) {
+  function toast(text, hot = false) {
     const wrap = $("#toasts");
     const el = document.createElement("div");
-    el.className = "toast";
+    el.className = hot ? "toast hot" : "toast";
     el.textContent = text;
     wrap.appendChild(el);
-    setTimeout(() => el.remove(), 2600);
+    if (hot) playTone("fanfare");
+    setTimeout(() => el.remove(), hot ? 3600 : 2600);
   }
 
   function confettiBurst(big = false) {
@@ -322,8 +376,16 @@
     document.body.classList.add("shake");
   }
 
-  function pushFeed(text) {
-    state.feed.unshift({ t: nowTime(), text });
+  function pushFeed(text, kind = "all") {
+    state.feed.unshift({
+      id: `f${Date.now()}${Math.floor(Math.random() * 999)}`,
+      t: nowTime(),
+      text,
+      kind,
+      likes: 0,
+      dislikes: 0,
+      comments: []
+    });
     state.feed = state.feed.slice(0, 40);
   }
 
@@ -456,7 +518,7 @@
   }
 
   function startDuelSilent() {
-    const pool = SLAY.PEOPLE;
+    const pool = [...SLAY.CATALOG].sort((a, b) => ((state.duelScore[b.id] || 0) - (state.duelScore[a.id] || 0)) || ((a.rank || 999) - (b.rank || 999))).slice(0, 40);
     const a = pool[Math.floor(Math.random() * pool.length)];
     let b = pool[Math.floor(Math.random() * pool.length)];
     while (b.id === a.id) b = pool[Math.floor(Math.random() * pool.length)];
@@ -468,9 +530,15 @@
     const win = person(winnerId);
     state.duelWins += 1;
     state.duelStreak += 1;
+    state.duelScore[winnerId] = (state.duelScore[winnerId] || 0) + 1;
     state.hype += applyStyleBonus(state.profile.style === "skill" ? 420 : 280);
-    if (state.duelWins >= 5) unlock("duel5");
-    pushFeed(`Дуэль закрыта: ${win.name} забирает раунд.`);
+    if (state.duelWins >= 5) {
+      unlock("duel5");
+      unlock("undefeated");
+      confettiBurst(true);
+      toast("Пьедестал дуэлей открыт: ТОП-5 уже на сцене.", true);
+    }
+    pushFeed(`Дуэль закрыта: ${win.name} забирает раунд.`, "important");
     clampStats();
     confettiBurst(false);
     startDuelSilent();
@@ -479,11 +547,9 @@
   }
 
   function startCeremony(skipShow = false) {
-    if (votedCount() < 1) {
-      toast("Сначала отдай хотя бы один голос — потом можно открывать конверты.");
-      state.view = "noms";
-      render();
-      return;
+    if (votedCount() < NOM_COUNT) {
+      unlock("sim-run");
+      toast("Симуляция досчитала номинации, где голоса ещё не было.", true);
     }
     state.ceremonyIndex = 0;
     state.ceremonyDone = false;
@@ -641,6 +707,10 @@
     state.npcs = npcs;
     state.soundOn = soundOn;
     state.seasonSeed = SLAY.newSeasonSeed(prev);
+    state.roundBloggers = [];
+    state.liveSubs = {};
+    state.career = { subs: 120000, actions: 0, energy: 100, done: {} };
+    state.cooldowns = {};
     bootSeason(state);
     save();
     $("#ceremony").classList.add("hidden");
@@ -752,6 +822,8 @@
             <button class="btn btn-gold search-btn" id="starSearchBtn" type="button" aria-label="Поиск">🔍</button>
           </div>
           <p class="small muted">Найдено: ${playable.length}. NikNegrey стоит первым. Выбери звезду и нажми «Продолжить».</p>
+          <div class="actions"><button class="btn btn-magenta" id="openRoundBlogger" type="button">+ Создать своего блогера (на этот раунд)</button></div>
+          ${(state.roundBloggers || []).length ? `<p class="small muted">Свои на этот раунд: ${state.roundBloggers.map((b) => esc(b.name)).join(", ")}</p>` : ""}
           <div class="people-grid">${playShown.map((p) => `
             <button class="person-pick specular ${state.profile.personId === p.id ? "on" : ""} frame-${p.tier || "RISING"}" data-person="${p.id}">
               ${imgPerson(p)}
@@ -865,27 +937,46 @@
     };
   }
 
+  function playerSubs() {
+    if (state.profile.kind === "custom") return state.career.subs || 0;
+    return currentPlayerPerson().subs || 0;
+  }
+
+  function playerRank() {
+    if (state.profile.kind === "custom") return catalogRankOfCustom();
+    return currentPlayerPerson().rank || "—";
+  }
+
+  function formatDelta(n) {
+    const value = Number(n) || 0;
+    const sign = value > 0 ? "+" : "";
+    return `${sign}${formatSubs(Math.abs(value)).replace(/^/, value < 0 ? "-" : "")}`.replace("--", "-");
+  }
+
   function hudHtml() {
     const p = currentPlayerPerson();
+    const delta = Number(state.subsDelta) || 0;
     return `<div class="hud-user">
         <img src="${playerPhoto()}" alt="${p.name}" data-fallback="${fallbackOfPerson(p)}" onerror="this.onerror=null;this.src=this.dataset.fallback">
-        <div><b>${p.name}</b><span class="small muted">${state.profile.role === "judge" ? "Главный судья" : "Номинант"} · ${squadMeta(state.profile.squad).name}</span></div>
+        <div><b>${p.name}</b><span class="small muted">${state.profile.role === "judge" ? "Главный судья" : "Номинант"} · ${squadMeta(state.profile.squad).name}</span>
+        <div class="live-pill"><i></i><b>LIVE</b><span id="liveCount">Обновление через ${state.liveLeft || 10}с</span></div></div>
       </div>
       <div class="stats">
+        <div class="stat"><span>Подписчики</span><b>${formatSubs(playerSubs())}</b><span class="small ${delta < 0 ? "trend-down" : "trend-up"}">${delta >= 0 ? "+" : ""}${formatSubs(delta)}</span></div>
+        <div class="stat"><span>Место</span><b>#${playerRank()} / ${SLAY.CATALOG.length}</b></div>
         <div class="stat"><span>Хайп</span><b>${state.hype}</b></div>
-        <div class="stat"><span>Хейт / драма</span><b>${state.hate}</b><div class="bar"><i style="width:${state.hate}%"></i></div></div>
-        <div class="stat"><span>Верность скваду</span><b>${state.loyalty}</b><div class="bar"><i style="width:${state.loyalty}%"></i></div></div>
+        <div class="stat"><span>Энергия</span><b>${state.career.energy ?? 100}%</b><div class="bar"><i style="width:${state.career.energy ?? 100}%"></i></div></div>
         <div class="stat"><span>Голоса</span><b>${votedCount()} / ${NOM_COUNT}</b><div class="bar"><i style="width:${(votedCount() / NOM_COUNT) * 100}%"></i></div></div>
       </div>
       <div class="actions" style="margin:0">
         <button class="btn btn-ghost" id="soundToggle">${state.soundOn ? "Звук вкл" : "Звук выкл"}</button>
-        <button class="btn btn-gold" id="hudCeremony">Церемония</button>
+        <button class="btn btn-gold" id="hudCeremony">ЗАПУСТИТЬ СИМУЛЯЦИЮ / ЦЕРЕМОНИЮ</button>
       </div>`;
   }
 
   function navHtml() {
     return [
-      ["home", "Сцена"], ["noms", "Номинации"], ["catalog", "Каталог 300"], ["career", "Карьера"],
+      ["home", "Сцена"], ["noms", "Номинации"], ["catalog", "Каталог 500"], ["career", "Карьера"],
       ["squads", "Биржа сквадов"], ["battle", "Баттл"], ["studio", "Студия"], ["duel", "Дуэли"],
       ["feed", "Лента"], ["fame", "Зал славы"], ["profile", "Профиль"], ["achs", "Ачивки"]
     ].map(([id, label]) => `<button class="nav-btn ${state.view === id ? "on" : ""}" data-view="${id}">${label}</button>`).join("");
@@ -900,12 +991,12 @@
     return `<section class="glass hero">
         <span class="live">В ЭФИРЕ</span>
         <h2>Сезон открыт. Конверты ещё тёплые.</h2>
-        <p class="lead">Сид сезона: ${esc(state.seasonSeed)}. Пока церемония не началась, голосуй, качай карьеру и заходи в каталог 300. Ведущий вечера — NikNegrey.</p>
+        <p class="lead">Сид сезона: ${esc(state.seasonSeed)}. Рейтинг живой: каждые 10 секунд меняются проценты и очки. Каталог — 500 авторов СНГ. Ведущий вечера — NikNegrey.</p>
         <div class="actions">
           <button class="btn btn-gold" data-view="noms">К номинациям</button>
-          <button class="btn btn-cyan" data-view="catalog">Каталог 300</button>
+          <button class="btn btn-cyan" data-view="catalog">Каталог 500</button>
           <button class="btn btn-ghost" data-view="career">Карьера</button>
-          <button class="btn btn-magenta" id="homeCeremony">ЗАПУСТИТЬ ЦЕРЕМОНИЮ</button>
+          <button class="btn btn-magenta" id="homeCeremony">ЗАПУСТИТЬ СИМУЛЯЦИЮ / ЦЕРЕМОНИЮ</button>
         </div>
       </section>
       <section class="glass panel"><h3>Сейчас в топе</h3><div class="nom-grid" style="margin-top:12px">${leaders}</div></section>`;
@@ -920,8 +1011,18 @@
     });
     return `<section class="glass panel">
       <h2>${NOM_COUNT} номинаций сезона</h2>
+      <div class="live-pill" style="margin:8px 0"><i></i><b>LIVE</b><span>Обновление через ${state.liveLeft || 10}с</span></div>
+      <div class="search-row">
+        <input id="nomSearch" value="${esc(state.nomSearch || "")}" placeholder="Поиск номинации или участника">
+        <button class="btn btn-gold search-btn" id="nomSearchBtn" type="button" aria-label="Поиск">🔍</button>
+      </div>
       <div class="filters">${filters.map(([id, label]) => `<button class="chip ${state.nomFilter === id ? "on" : ""}" data-filter="${id}">${label}</button>`).join("")}</div>
-      <div class="nom-grid">${list.map((n) => `
+      <div class="nom-grid">${list.filter((n) => {
+        const q = (state.nomSearch || "").trim().toLowerCase();
+        if (!q) return true;
+        const names = (state.rankings[n.id] || []).map((row) => nomineeView(n, row.id).title).join(" ");
+        return `${n.title} ${n.blurb} ${names}`.toLowerCase().includes(q);
+      }).map((n) => `
         <article class="nom-card specular" data-open-nom="${n.id}">
           <div class="nom-meta"><span>${n.group}</span><span>${state.votes[n.id] ? "голос есть" : "ждёт голос"}</span></div>
           <h3>${n.title}</h3>
@@ -934,7 +1035,7 @@
     const nom = nomById[state.currentNom] || SLAY.NOMINATIONS[0];
     const rows = sortedNominees(nom.id).map((row, i) => {
       const view = nomineeView(nom, row.id);
-      const pct = ((row.votes / totalVotes(nom.id)) * 100).toFixed(1);
+      const pct = normalizedPercents(nom.id)[row.id];
       const prev = state.prevRanks[nom.id] || [];
       const prevPlace = prev.indexOf(row.id);
       let trend = `<span class="trend-flat">●</span>`;
@@ -961,6 +1062,20 @@
     </section>`;
   }
 
+  function topByScore(map) {
+    return Object.entries(map || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  }
+
+  function podiumHtml(title, map) {
+    const rows = topByScore(map);
+    if (!rows.length) return "";
+    const medals = ["🥇", "🥈", "🥉", "4", "5"];
+    return `<section class="glass panel" style="margin-top:14px"><h3>${title}</h3><div class="podium">${rows.map(([id, wins], i) => {
+      const p = person(id);
+      return `<article class="glass">${medals[i]}<div>${p ? imgPerson(p) : ""}</div><b>${esc(p?.name || id)}</b><div class="small muted">${wins} побед · +${120 * wins} хайпа</div></article>`;
+    }).join("")}</div></section>`;
+  }
+
   function duelView() {
     if (!state.duel) startDuelSilent();
     const a = person(state.duel.a);
@@ -974,11 +1089,41 @@
         <div class="vs">VS</div>
         <button class="glass duel-card" data-duel="${b.id}">${imgPerson(b, "duel-photo")}<h3>${b.name}</h3><p class="small muted">${squadMeta(b.squad).name}</p></button>
       </div>
-    </section>`;
+    </section>${state.duelWins >= 5 ? podiumHtml("ТОП-5 дуэлей", state.duelScore) : ""}`;
+  }
+
+  function feedKind(item) {
+    const text = `${item.kind || ""} ${item.text || ""}`.toLowerCase();
+    if (item.kind && item.kind !== "all") return item.kind;
+    if (/драм|биф|дисс|слив|скандал/.test(text)) return "drama";
+    if (/рост|паден|подпис|обвал|скач/.test(text)) return "move";
+    if (/топ|наград|побед|церемони|корол/.test(text)) return "important";
+    return "all";
+  }
+
+  function feedCard(f, i) {
+    const open = state.feedOpen === (f.id || String(i));
+    return `<div class="feed-item ${open ? "open" : ""}" data-feed="${f.id || i}">
+      <time>${f.t}</time>${esc(f.text)}
+      ${open ? `<div class="actions" style="margin-top:8px">
+        <button class="btn btn-ghost" data-react="like" data-feed-id="${f.id || i}">Лайк ${f.likes || 0}</button>
+        <button class="btn btn-ghost" data-react="dislike" data-feed-id="${f.id || i}">Дизлайк ${f.dislikes || 0}</button>
+        <button class="btn btn-cyan" data-react="comment" data-feed-id="${f.id || i}">Комментарий</button>
+        <button class="btn btn-magenta" data-react="diss" data-feed-id="${f.id || i}">Ответить на дисс</button>
+      </div>${(f.comments || []).map((c) => `<div class="small muted">${esc(c)}</div>`).join("")}` : `<div class="small muted">Нажми, чтобы раскрыть</div>`}
+    </div>`;
+  }
+
+  function filteredFeed() {
+    const filter = state.feedFilter || "all";
+    return state.feed.filter((item) => filter === "all" || feedKind(item) === filter);
   }
 
   function feedView() {
-    return `<section class="glass panel"><h2>Лента и сливы</h2><div class="feed-list">${state.feed.map((f) => `<div class="feed-item"><time>${f.t}</time>${f.text}</div>`).join("")}</div></section>`;
+    const filters = [["all","Все"],["important","Важные"],["drama","Драмы"],["move","Рост/Падение"]];
+    return `<section class="glass panel"><h2>Лента времени</h2>
+      <div class="filters">${filters.map(([id, label]) => `<button class="chip ${state.feedFilter === id ? "on" : ""}" data-feed-filter="${id}">${label}</button>`).join("")}</div>
+      <div class="feed-list">${filteredFeed().map(feedCard).join("")}</div></section>`;
   }
 
   function studioView() {
@@ -1045,17 +1190,17 @@
     if (state.catalogPage > pages) state.catalogPage = pages;
     const shown = pageSlice(list, state.catalogPage || 1);
     return `<section class="glass panel">
-      <h2>Каталог 300</h2>
-      <p class="lead">Рейтинг сезона от #1 до #${SLAY.CATALOG.length}. Ищи по нику, фильтруй сквад и платформу.</p>
+      <h2>Каталог 500 · СНГ</h2>
+      <p class="lead">Рейтинг сезона от #1 до #${SLAY.CATALOG.length}. Ищи по нику, имени, скваду и платформе.</p>
       <div class="search-row">
-        <input id="catalogSearch" value="${esc(state.catalogSearch || "")}" placeholder="Найти любого: Сатир, Лёха, MrBeast...">
+        <input id="catalogSearch" value="${esc(state.catalogSearch || "")}" placeholder="Найти любого: Сатир, Лёха, Бузова...">
         <button class="btn btn-gold search-btn" id="catalogSearchBtn" type="button" aria-label="Поиск">🔍</button>
       </div>
       <div class="filters-row">
         <label>Сквад<select id="catalogSquad"><option value="all">Все сквады</option>${Object.values(SLAY.SQUADS).map((s) => `<option value="${s.id}" ${state.catalogSquad === s.id ? "selected" : ""}>${s.name}</option>`).join("")}</select></label>
         <label>Платформа<select id="catalogPlatform"><option value="all">Все платформы</option>${["Twitch","YouTube","TikTok","Kick"].map((p) => `<option ${state.catalogPlatform === p ? "selected" : ""}>${p}</option>`).join("")}</select></label>
         <label>Сортировка<select id="catalogSort">
-          <option value="subs" ${state.catalogSort === "subs" ? "selected" : ""}>По подписчикам #1→#300</option>
+          <option value="subs" ${state.catalogSort === "subs" ? "selected" : ""}>По подписчикам #1→#500</option>
           <option value="pop" ${state.catalogSort === "pop" ? "selected" : ""}>По популярности</option>
           <option value="random" ${state.catalogSort === "random" ? "selected" : ""}>Случайный порядок</option>
         </select></label>
@@ -1070,6 +1215,7 @@
           <div class="small muted">${esc(squadMeta(p.squad).name)}${p.npc ? " · фон" : ""} · ${esc(p.genre || "")}</div>
           <span class="tier tier-${p.tier || "RISING"}">${p.tier || "NPC"}</span>
           <label class="btn btn-ghost" style="margin-top:8px;display:inline-block">Своё фото<input type="file" accept="image/*" hidden data-replace="${p.id}"></label>
+          <button class="btn btn-cyan" data-edit="${p.id}" style="margin-top:8px">Редактировать</button>
         </article>`).join("")}</div>
       <div class="pager">
         <button class="btn btn-ghost" id="catalogPrev">Назад</button>
@@ -1079,30 +1225,57 @@
     </section>`;
   }
 
-  function careerView() {
-    const rank = state.profile.kind === "custom" ? catalogRankOfCustom() : (currentPlayerPerson().rank || "—");
-    const subs = state.profile.kind === "custom" ? state.career.subs : (currentPlayerPerson().subs || 0);
-    const actions = [
-      ["stream", "Запустить 12-часовой стрим", 18000, 260],
-      ["feat", "Записать фит с топом", 24000, 320],
-      ["beef", "Спровоцировать биф в Telegram", 9000, 180],
-      ["challenge", "Сделать безумный челлендж", 21000, 300]
+  function careerActions() {
+    return [
+      ["stream", "24-часовой стрим", 25, 28000, 260],
+      ["feat", "Громкий фит с топом", 15, 24000, 320],
+      ["clip", "Снять клип", 20, 18000, 220],
+      ["podcast", "Участие в подкасте", 10, 12000, 160],
+      ["street", "Запустить челлендж на улице", 15, 16000, 210],
+      ["merch", "Открыть мерч", 10, 14000, 180],
+      ["haters", "Ответить хейтерам в Telegram", 5, 7000, 90],
+      ["showmatch", "Организовать шоу-матч", 20, 22000, 280],
+      ["interview", "Пойти на интервью", 10, 11000, 150],
+      ["charity", "Устроить благотворительный сбор", 10, 15000, 200]
     ];
+  }
+
+  function cooldownButtons() {
+    const items = [
+      ["promo", "Пропиарить себя"],
+      ["trend", "Запустить тренд"],
+      ["inside", "Слить инсайд"],
+      ["ads", "Купить рекламу"]
+    ];
+    return items.map(([id, label]) => {
+      const used = state.cooldowns[id];
+      return `<button class="btn ${used ? "btn-ghost" : "btn-cyan"}" data-cool="${id}" ${used ? "disabled" : ""}>${used ? `${label} · Использовано` : label}</button>`;
+    }).join("");
+  }
+
+  function careerView() {
+    const rank = playerRank();
+    const subs = playerSubs();
+    const energy = state.career.energy ?? 100;
     return `<section class="glass panel">
       <h2>Карьера: Road to #1</h2>
-      <p class="lead">${state.profile.kind === "custom" ? "Свой персонаж стартует с хвоста рейтинга и поднимается активностями." : "За звезду можно качать хайп, а место в каталоге уже задано сезоном."}</p>
+      <p class="lead">Энергия персонажа тратится на каждый ход. Все 10 действий доступны один раз за сезон и могут как поднять, так и уронить аудиторию.</p>
       <div class="stats">
-        <div class="stat"><span>Место</span><b>#${rank}</b></div>
+        <div class="stat"><span>Место</span><b>#${rank} / ${SLAY.CATALOG.length}</b></div>
         <div class="stat"><span>Подписчики</span><b>${formatSubs(subs)}</b></div>
-        <div class="stat"><span>Активности</span><b>${state.career.actions}</b></div>
+        <div class="stat"><span>Энергия</span><b>${energy}%</b></div>
         <div class="stat"><span>Хайп</span><b>${state.hype}</b></div>
       </div>
-      <div class="nom-grid" style="margin-top:14px">${actions.map(([id, name, gain, hype]) => `
-        <article class="glass nom-card specular">
+      <div class="energy-bar"><i style="width:${energy}%"></i></div>
+      <div class="actions">${cooldownButtons()}</div>
+      <div class="nom-grid" style="margin-top:14px">${careerActions().map(([id, name, cost, gain, hype]) => {
+        const done = state.career.done?.[id];
+        return `<article class="glass nom-card specular">
           <h3>${name}</h3>
-          <p class="small muted">+${formatSubs(gain)} подписчиков · +${hype} хайпа</p>
-          <button class="btn btn-gold" data-career="${id}">Сделать</button>
-        </article>`).join("")}</div>
+          <p class="small muted">−${cost}% энергии · шанс на ${formatSubs(gain)} или небольшой слив</p>
+          ${done ? `<span class="done-badge">ВЫПОЛНЕНО</span>` : `<button class="btn btn-gold" data-career="${id}">Сделать</button>`}
+        </article>`;
+      }).join("")}</div>
     </section>`;
   }
 
@@ -1115,7 +1288,7 @@
     }).filter((row) => row.members).sort((a, b) => a.avg - b.avg);
     return `<section class="glass panel">
       <h2>Биржа сквадов</h2>
-      <p class="lead">Рейтинг считается по среднему месту участников из каталога 300.</p>
+      <p class="lead">Рейтинг считается по среднему месту участников из каталога 500.</p>
       <div class="rank-list">${rows.map((row, i) => `
         <div class="rank-row ${i === 0 ? "leader" : ""}">
           <div class="place">${i + 1}</div>
@@ -1128,7 +1301,8 @@
   function ensureBracket() {
     if (state.bracket?.seed === state.seasonSeed && state.bracket.matches) return;
     const rand = SLAY.mulberry32(SLAY.hashSeed(`${state.seasonSeed}-battle`));
-    const pool = [...SLAY.CATALOG].sort(() => rand() - 0.5).slice(0, 16);
+    const ranked = [...SLAY.CATALOG].sort((a, b) => ((state.battleWins[b.id] || 0) - (state.battleWins[a.id] || 0)) || ((a.rank || 999) - (b.rank || 999)));
+    const pool = ranked.slice(0, 16).sort(() => rand() - 0.5);
     const matches = [];
     for (let i = 0; i < 16; i += 2) matches.push({ a: pool[i].id, b: pool[i + 1].id, winner: "" });
     state.bracket = { seed: state.seasonSeed, round: "1/8", matches, champion: "" };
@@ -1139,11 +1313,11 @@
     const b = state.bracket;
     if (b.champion) {
       const champ = person(b.champion);
-      return `<section class="glass panel"><h2>Баттл закрыт</h2><p class="lead">Победитель сетки: ${esc(champ?.name || b.champion)}</p><button class="btn btn-gold" id="battleReset">Новая сетка</button></section>`;
+      return `<section class="glass panel"><h2>Баттл закрыт</h2><p class="lead">Победитель сетки: ${esc(champ?.name || b.champion)}</p><button class="btn btn-gold" id="battleReset">Новая сетка</button></section>${podiumHtml("ТОП-5 баттлов", state.battleWins)}`;
     }
     return `<section class="glass panel">
       <h2>Баттл · ${b.round}</h2>
-      <p class="lead">Выбери, кто проходит дальше. Сетка собрана из каталога 300.</p>
+      <p class="lead">Выбери, кто проходит дальше. Сетка собрана из сильнейших блогеров СНГ.</p>
       <div class="bracket">${b.matches.map((m, i) => {
         const a = person(m.a);
         const c = person(m.b);
@@ -1176,6 +1350,7 @@
       <div class="actions">
         <label class="btn btn-gold">Загрузить своё фото<input id="profilePhoto" type="file" accept="image/*" hidden></label>
         <button class="btn btn-ghost" id="resetSoft">Новый персонаж</button>
+        <button class="btn btn-cyan" id="copySeason">Скопировать карточку сезона</button>
       </div>
       <h3 style="margin-top:18px">Фоновые персонажи</h3>
       <p class="small muted">Их нельзя выбрать как себя, но они живут в каталоге и ленте.</p>
@@ -1218,8 +1393,8 @@
     $("#hud").innerHTML = hudHtml();
     $("#sideNav").innerHTML = navHtml();
     $("#main").innerHTML = mainHtml();
-    $("#feedList").innerHTML = state.feed.slice(0, 12).map((f) => `<div class="feed-item"><time>${f.t}</time>${f.text}</div>`).join("");
-    $("#mobileNav").innerHTML = [["home","Сцена"],["noms","Топ"],["catalog","300"],["battle","Баттл"],["feed","Лента"],["profile","Я"]]
+    $("#feedList").innerHTML = state.feed.slice(0, 12).map(feedCard).join("");
+    $("#mobileNav").innerHTML = [["home","Сцена"],["noms","Топ"],["catalog","500"],["battle","Баттл"],["feed","Лента"],["profile","Я"]]
       .map(([id, label]) => `<button type="button" class="${state.view === id || (id === "noms" && state.view === "nom") ? "on" : ""}" data-view="${id}">${label}</button>`).join("");
 
     $$("[data-filter]").forEach((btn) => btn.onclick = () => { state.nomFilter = btn.dataset.filter; render(); });
@@ -1229,6 +1404,28 @@
     $$("[data-pr]").forEach((btn) => btn.onclick = () => runCampaign(btn.dataset.pr, "pr"));
     $$("[data-leak]").forEach((btn) => btn.onclick = () => runCampaign(btn.dataset.leak, "leak"));
     $$("[data-career]").forEach((btn) => btn.onclick = () => doCareer(btn.dataset.career));
+    $$("[data-edit]").forEach((btn) => btn.onclick = () => openEditModal(btn.dataset.edit));
+    $$("[data-cool]").forEach((btn) => btn.onclick = () => runCooldown(btn.dataset.cool));
+    $$("[data-feed]").forEach((card) => card.onclick = (e) => {
+      if (e.target.closest("button")) return;
+      state.feedOpen = state.feedOpen === card.dataset.feed ? "" : card.dataset.feed;
+      render();
+    });
+    $$("[data-react]").forEach((btn) => btn.onclick = (e) => { e.stopPropagation(); reactFeed(btn.dataset.feedId, btn.dataset.react); });
+    $$("[data-feed-filter]").forEach((btn) => btn.onclick = () => { state.feedFilter = btn.dataset.feedFilter; render(); });
+    const openRound = $("#openRoundBlogger");
+    if (openRound) openRound.onclick = () => openRoundBloggerModal();
+    const copySeason = $("#copySeason");
+    if (copySeason) copySeason.onclick = () => copySeasonCard();
+    const nomSearch = $("#nomSearch");
+    if (nomSearch) nomSearch.oninput = () => {
+      state.nomSearch = nomSearch.value;
+      const y = window.scrollY;
+      render();
+      const again = $("#nomSearch");
+      if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+      window.scrollTo(0, y);
+    };
     $$("[data-battle]").forEach((btn) => btn.onclick = () => pickBattle(Number(btn.dataset.battle), btn.dataset.win));
     $$("[data-duel]").forEach((btn) => btn.onclick = () => pickDuel(btn.dataset.duel));
     $$("[data-task]").forEach((btn) => btn.onclick = () => doTask(btn.dataset.task));
@@ -1327,20 +1524,37 @@
     render();
   }
 
+  function shiftPlayerSubs(delta) {
+    const before = playerSubs();
+    if (state.profile.kind === "custom") {
+      state.career.subs = Math.max(1000, (state.career.subs || 0) + delta);
+    } else {
+      const personNow = currentPlayerPerson();
+      personNow.subs = Math.max(1000, (personNow.subs || 0) + delta);
+      state.liveSubs[personNow.id] = personNow.subs;
+      rerankCatalog();
+    }
+    state.subsDelta = playerSubs() - before;
+    if (Math.abs(state.subsDelta) >= 20000) toast(`Подписчики: ${state.subsDelta > 0 ? "+" : ""}${formatSubs(state.subsDelta)}`, true);
+    if (playerRank() <= 50) unlock("top50");
+    if (state.profile.kind === "custom" && state.career.subs >= 1000000) unlock("million");
+  }
+
   function doCareer(id) {
-    const table = {
-      stream: { subs: 18000, hype: 260, hate: 2 },
-      feat: { subs: 24000, hype: 320, hate: 1 },
-      beef: { subs: 9000, hype: 180, hate: 10 },
-      challenge: { subs: 21000, hype: 300, hate: 4 }
-    };
-    const act = table[id];
+    const act = careerActions().find((row) => row[0] === id);
     if (!act) return;
-    if (state.profile.kind === "custom") state.career.subs += act.subs;
+    if (state.career.done?.[id]) return toast("Это действие уже выполнено в этом сезоне");
+    if ((state.career.energy ?? 100) < act[2]) return toast("Мало энергии персонажа");
+    const fail = Math.random() < 0.28;
+    const swing = fail ? -Math.round(act[3] * (0.15 + Math.random() * 0.25)) : Math.round(act[3] * (0.7 + Math.random() * 0.6));
+    state.career.energy = Math.max(0, (state.career.energy ?? 100) - act[2]);
+    state.career.done = { ...(state.career.done || {}), [id]: true };
     state.career.actions += 1;
-    state.hype += applyStyleBonus(act.hype);
-    state.hate += act.hate;
-    pushFeed(`${currentPlayerPerson().name} закрыл карьерный ход и качнул аудиторию.`);
+    shiftPlayerSubs(swing);
+    state.hype += applyStyleBonus(fail ? Math.round(act[4] * 0.3) : act[4]);
+    if (fail) state.hate += 6;
+    pushFeed(`${currentPlayerPerson().name}: ${act[1]} — ${fail ? "аудитория просела" : "хайп вырос"}.`, fail ? "move" : "important");
+    if (state.career.actions >= 5) unlock("energy-hero");
     clampStats();
     playTone("click");
     save();
@@ -1352,13 +1566,17 @@
     const match = state.bracket.matches[index];
     if (!match) return;
     match.winner = winnerId;
+    state.battleWins[winnerId] = (state.battleWins[winnerId] || 0) + 1;
     playTone("click");
     if (state.bracket.matches.every((m) => m.winner)) {
       const winners = state.bracket.matches.map((m) => m.winner);
       if (winners.length === 1) {
         state.bracket.champion = winners[0];
         state.bracket.round = "Финал";
-        pushFeed(`Баттл выиграл ${person(winners[0])?.name || winners[0]}.`);
+        pushFeed(`Баттл выиграл ${person(winners[0])?.name || winners[0]}.`, "important");
+        unlock("battle-master");
+        confettiBurst(true);
+        toast("Баттл закрыт. Пьедестал ТОП-5 уже на сцене.", true);
         playTone("fanfare");
       } else {
         const next = [];
@@ -1396,6 +1614,247 @@
     }
   }
 
+  function normalizedPercents(nomId) {
+    const rows = sortedNominees(nomId);
+    const total = totalVotes(nomId);
+    const rounded = rows.map((row) => Math.round((row.votes / total) * 1000) / 10);
+    const drift = Math.round((100 - rounded.reduce((sum, value) => sum + value, 0)) * 10) / 10;
+    if (rounded.length) rounded[0] = Math.round((rounded[0] + drift) * 10) / 10;
+    return Object.fromEntries(rows.map((row, index) => [row.id, rounded[index].toFixed(1)]));
+  }
+
+  function entropy() {
+    const mix = Math.random() + ((Date.now() % 997) / 997) + ((SLAY.hashSeed(`${state.seasonSeed}-${Date.now()}-${Math.random()}`) % 1000) / 1000);
+    return mix % 1;
+  }
+
+  function liveTick() {
+    if (!state.onboarded || !$("#ceremony") || !$("#ceremony").classList.contains("hidden")) return;
+    const beforeRank = playerRank();
+    const beforeSubs = playerSubs();
+    SLAY.NOMINATIONS.forEach((nom) => {
+      const list = state.rankings[nom.id];
+      if (!list) return;
+      state.prevRanks[nom.id] = rankIds(list);
+      list.forEach((row) => {
+        const dir = entropy() > 0.47 ? 1 : -1;
+        const delta = Math.round((900 + entropy() * 16000) * dir);
+        row.votes = Math.max(1500, row.votes + delta);
+      });
+    });
+    SLAY.CATALOG.forEach((person) => {
+      const dir = entropy() > 0.5 ? 1 : -1;
+      const delta = Math.round((400 + entropy() * 9000) * dir);
+      person.subs = Math.max(1000, (person.subs || 0) + delta);
+      state.liveSubs[person.id] = person.subs;
+    });
+    if (state.profile.kind === "custom") {
+      const dir = entropy() > 0.48 ? 1 : -1;
+      state.career.subs = Math.max(1000, (state.career.subs || 0) + Math.round((300 + entropy() * 5000) * dir));
+    }
+    rerankCatalog();
+    state.subsDelta = playerSubs() - beforeSubs;
+    state.liveTicks = (state.liveTicks || 0) + 1;
+    state.liveLeft = 10;
+    if (state.liveTicks >= 10) unlock("live-king");
+    if (playerRank() <= 10 && beforeRank > 10) {
+      pushFeed(`${currentPlayerPerson().name} ворвался в ТОП-10 каталога.`, "important");
+      toast("Выход в ТОП-10!", true);
+    } else if (Math.abs(state.subsDelta) >= 12000) {
+      pushFeed(`${currentPlayerPerson().name}: резкий ${state.subsDelta > 0 ? "скачок" : "обвал"} подписчиков.`, "move");
+      toast(`Резкое движение аудитории: ${state.subsDelta > 0 ? "+" : ""}${formatSubs(state.subsDelta)}`, true);
+    }
+    const active = document.activeElement;
+    const typing = active && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName);
+    if (!typing) render();
+    else {
+      const live = $("#liveCount");
+      if (live) live.textContent = `Обновление через ${state.liveLeft}с`;
+      save();
+    }
+  }
+
+  function startLiveEngine() {
+    if (liveTimer) clearInterval(liveTimer);
+    if (liveClock) clearInterval(liveClock);
+    liveTimer = setInterval(liveTick, 10000);
+    liveClock = setInterval(() => {
+      if (!state.onboarded) return;
+      state.liveLeft = Math.max(0, (state.liveLeft || 10) - 1);
+      const live = $("#liveCount");
+      if (live) live.textContent = `Обновление через ${state.liveLeft}с`;
+    }, 1000);
+  }
+
+  function openEditModal(id) {
+    const p = person(id);
+    if (!p) return;
+    const modal = $("#modal");
+    modal.classList.remove("hidden");
+    modal.innerHTML = `<div class="modal-card glass">
+      <h3>Редактировать ${esc(p.name)}</h3>
+      <div class="form-row">
+        <label>Никнейм<input id="editName" value="${esc(p.name)}"></label>
+        <label>Подписчики<input id="editSubs" type="number" value="${p.subs || 0}"></label>
+        <label>Сквад<select id="editSquad">${Object.values(SLAY.SQUADS).map((s) => `<option value="${s.id}" ${p.squad === s.id ? "selected" : ""}>${s.name}</option>`).join("")}</select></label>
+        <label>Платформа<select id="editPlatform">${["Twitch","YouTube","TikTok","Kick"].map((x) => `<option ${p.platform === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
+        <label>Жанр<input id="editGenre" value="${esc(p.genre || "")}"></label>
+        <label>Редкость<select id="editTier">${["LEGENDARY","EPIC","RARE","RISING"].map((x) => `<option ${p.tier === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
+        <label>Ссылка на аватар<input id="editPhoto" value="${esc(p.photo || "")}" placeholder="https://..."></label>
+      </div>
+      <div class="actions">
+        <label class="btn btn-ghost">Файл аватарки<input id="editFile" type="file" accept="image/*" hidden></label>
+        <button class="btn btn-gold" id="saveEdit">Сохранить</button>
+        <button class="btn btn-ghost" id="closeEdit">Закрыть</button>
+      </div>
+    </div>`;
+    $("#closeEdit").onclick = () => modal.classList.add("hidden");
+    $("#editFile").onchange = async () => {
+      const file = $("#editFile").files?.[0];
+      if (!file) return;
+      try { state.customPhotos[id] = await compressFile(file); toast("Аватар загружен"); } catch { toast("Не получилось прочитать файл"); }
+    };
+    $("#saveEdit").onclick = () => {
+      const next = {
+        name: ($("#editName").value || p.name).trim(),
+        nick: ($("#editName").value || p.nick).trim(),
+        subs: Math.max(1000, Number($("#editSubs").value) || p.subs),
+        squad: $("#editSquad").value,
+        platform: $("#editPlatform").value,
+        genre: $("#editGenre").value,
+        tier: $("#editTier").value,
+        photo: ($("#editPhoto").value || p.photo || "").trim()
+      };
+      if (p.round) {
+        state.roundBloggers = state.roundBloggers.map((b) => b.id === id ? { ...b, ...next } : b);
+      } else {
+        state.bloggerEdits[id] = { ...(state.bloggerEdits[id] || {}), ...next };
+      }
+      state.liveSubs[id] = next.subs;
+      syncCatalog(state);
+      unlock("editor");
+      pushFeed(`Карточка ${next.name} обновлена, место в каталоге пересчитано.`, "important");
+      modal.classList.add("hidden");
+      save();
+      render();
+    };
+  }
+
+  function openRoundBloggerModal() {
+    const modal = $("#modal");
+    modal.classList.remove("hidden");
+    modal.innerHTML = `<div class="modal-card glass">
+      <h3>Свой блогер на этот раунд</h3>
+      <div class="form-row">
+        <label>Никнейм<input id="roundName" maxlength="24" placeholder="KingOfChat"></label>
+        <label>Популярность<input id="roundSubs" type="range" min="20000" max="8000000" value="180000"></label>
+        <label>Сквад<select id="roundSquad">${Object.values(SLAY.SQUADS).map((s) => `<option value="${s.id}">${s.name}</option>`).join("")}</select></label>
+        <label>Платформа<select id="roundPlatform">${["Twitch","YouTube","TikTok","Kick"].map((x) => `<option>${x}</option>`).join("")}</select></label>
+        <label>Жанр<input id="roundGenre" value="Шоу"></label>
+        <label>Характер<input id="roundVibe" value="Свой вайб сезона"></label>
+        <label>Ссылка на аватар<input id="roundPhoto" placeholder="https://..."></label>
+        <label>Пресет<select id="roundPreset"><option value="">Градиент сквада</option><option value="gold">Золото</option><option value="cyan">Циан</option><option value="pink">Розовый</option></select></label>
+      </div>
+      <div class="actions">
+        <label class="btn btn-ghost">Файл с ПК<input id="roundFile" type="file" accept="image/*" hidden></label>
+        <button class="btn btn-gold" id="saveRound">Добавить в раунд</button>
+        <button class="btn btn-ghost" id="closeRound">Закрыть</button>
+      </div>
+    </div>`;
+    let filePhoto = "";
+    $("#closeRound").onclick = () => modal.classList.add("hidden");
+    $("#roundFile").onchange = async () => {
+      const file = $("#roundFile").files?.[0];
+      if (!file) return;
+      try { filePhoto = await compressFile(file); toast("Аватар готов"); } catch { toast("Не получилось прочитать файл"); }
+    };
+    $("#saveRound").onclick = () => {
+      const name = ($("#roundName").value || "").trim();
+      if (!name) return toast("Впиши никнейм");
+      const id = `round-${Date.now()}`;
+      const blogger = {
+        id,
+        name,
+        nick: name,
+        squad: $("#roundSquad").value,
+        platform: $("#roundPlatform").value,
+        genre: $("#roundGenre").value,
+        vibe: $("#roundVibe").value,
+        quote: "Я в этом раунде всерьёз.",
+        gender: "m",
+        subs: Number($("#roundSubs").value) || 180000,
+        photo: filePhoto || ($("#roundPhoto").value || "").trim(),
+        tags: ["show", "break"],
+        round: true,
+        real: false
+      };
+      if (filePhoto) state.customPhotos[id] = filePhoto;
+      state.roundBloggers.push(blogger);
+      syncCatalog(state);
+      injectRoundBloggers(state);
+      refreshMaps();
+      seedRankings(state);
+      pushFeed(`${name} вошёл в сезон как свой блогер раунда.`, "important");
+      modal.classList.add("hidden");
+      save();
+      render();
+    };
+  }
+
+  function runCooldown(id) {
+    if (state.cooldowns[id]) return toast("Уже использовано в этом сезоне");
+    state.cooldowns[id] = true;
+    const table = {
+      promo: { subs: 16000, hype: 180, text: "Пиар-волна прошла по чатам." },
+      trend: { subs: 22000, hype: 240, text: "Тренд залетел в рекомендации." },
+      inside: { subs: -6000, hype: 120, text: "Инсайд слил хайп, но ударил по доверию." },
+      ads: { subs: 19000, hype: 90, text: "Реклама привела новую аудиторию." }
+    };
+    const act = table[id];
+    const fail = Math.random() < 0.25;
+    shiftPlayerSubs(fail ? -Math.round(Math.abs(act.subs) * 0.4) : act.subs);
+    state.hype += fail ? 20 : act.hype;
+    pushFeed(`${currentPlayerPerson().name}: ${act.text}`, fail ? "move" : "important");
+    clampStats();
+    save();
+    render();
+  }
+
+  function reactFeed(id, kind) {
+    const item = state.feed.find((row, index) => (row.id || String(index)) === String(id));
+    if (!item) return;
+    if (kind === "like") { item.likes = (item.likes || 0) + 1; state.hype += 12; state.loyalty = Math.min(100, state.loyalty + 1); }
+    if (kind === "dislike") { item.dislikes = (item.dislikes || 0) + 1; state.hate = Math.min(100, state.hate + 2); }
+    if (kind === "comment") {
+      const text = "Чат ответил: сезон ещё не закрыт.";
+      item.comments = [...(item.comments || []), text];
+      state.hype += 8;
+    }
+    if (kind === "diss") {
+      item.comments = [...(item.comments || []), "Ответ на дисс ушёл в ленту."];
+      state.hate += 4;
+      state.hype += 30;
+      pushFeed(`${currentPlayerPerson().name} ответил на дисс.`, "drama");
+      toast("Ответ на дисс улетел в ленту", true);
+    }
+    clampStats();
+    save();
+    render();
+  }
+
+  function copySeasonCard() {
+    const lines = [
+      "SLAY KING · карточка сезона",
+      `${currentPlayerPerson().name}`,
+      `Место: #${playerRank()} / ${SLAY.CATALOG.length}`,
+      `Подписчики: ${formatSubs(playerSubs())}`,
+      `Хайп: ${state.hype}`,
+      `Награды: ${state.achievements.length}`,
+      `Голоса: ${votedCount()} / ${NOM_COUNT}`
+    ];
+    navigator.clipboard.writeText(lines.join("\n")).then(() => toast("Карточка сезона скопирована")).catch(() => toast("Не вышло скопировать"));
+  }
+
   function render() {
     try {
       renderOnboard();
@@ -1417,7 +1876,7 @@
         : SLAY.FEED_IDLE[Math.floor(Math.random() * SLAY.FEED_IDLE.length)];
       pushFeed(text);
       const list = $("#feedList");
-      if (list) list.innerHTML = state.feed.slice(0, 12).map((f) => `<div class="feed-item"><time>${f.t}</time>${f.text}</div>`).join("");
+      if (list) list.innerHTML = state.feed.slice(0, 12).map(feedCard).join("");
       save();
     }, 12000);
   }
@@ -1484,6 +1943,7 @@
   window.addEventListener("DOMContentLoaded", () => {
     startParticles();
     startFeed();
+    startLiveEngine();
     render();
   });
 })();
