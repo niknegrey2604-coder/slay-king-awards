@@ -134,7 +134,10 @@
     feedOpen: "",
     battleWins: {},
     duelScore: {},
-    nomSearch: ""
+    nomSearch: "",
+    startSubs: 279000,
+    duelSeries: { step: 0, max: 20, done: false, log: [] },
+    campaignUsed: {}
   });
 
   let state = load();
@@ -210,7 +213,10 @@
         liveSubs: parsed.liveSubs || {},
         cooldowns: parsed.cooldowns || {},
         battleWins: parsed.battleWins || {},
-        duelScore: parsed.duelScore || {}
+        duelScore: parsed.duelScore || {},
+        campaignUsed: parsed.campaignUsed || {},
+        duelSeries: parsed.duelSeries || { step: 0, max: 20, done: false, log: [] },
+        startSubs: parsed.startSubs || 279000
       });
     } catch {
       return bootSeason(defaultState());
@@ -240,6 +246,14 @@
         { t: nowTime(), text: `Чат ждёт твой вердикт. ${NOM_COUNT} номинаций, один сезон.` }
       ];
     }
+    s.feed = (s.feed || []).map((item, index) => ({
+      id: item.id || `legacy-${index}-${item.t || "feed"}`,
+      likes: item.likes || 0,
+      dislikes: item.dislikes || 0,
+      comments: item.comments || [],
+      kind: item.kind || "all",
+      ...item
+    }));
     return s;
   }
 
@@ -525,23 +539,44 @@
     state.duel = { a: a.id, b: b.id, situation: SLAY.DUEL_SITUATIONS[Math.floor(Math.random() * SLAY.DUEL_SITUATIONS.length)] };
   }
 
+  function awardDuelWinners() {
+    const top = Object.entries(state.duelScore || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    top.forEach(([id, wins], index) => {
+      SLAY.NOMINATIONS.forEach((nom) => {
+        if (nom.type !== "person") return;
+        const row = state.rankings[nom.id]?.find((item) => item.id === id);
+        if (row) row.votes += (5 - index) * 4000 + wins * 1500;
+      });
+    });
+    if (top[0]) pushFeed(`Дуэльная серия закрыта. В номинации поднимается ${person(top[0][0])?.name || top[0][0]}.`, "important");
+  }
+
   function pickDuel(winnerId) {
     if (!state.duel) return;
+    if (!state.duelSeries) state.duelSeries = { step: 0, max: 20, done: false, log: [] };
+    if (state.duelSeries.done || state.duelSeries.step >= 20) return toast("Серия уже закрыта. Можно начать новую.");
     const win = person(winnerId);
     state.duelWins += 1;
     state.duelStreak += 1;
     state.duelScore[winnerId] = (state.duelScore[winnerId] || 0) + 1;
+    state.duelSeries.step += 1;
+    state.duelSeries.log = [...(state.duelSeries.log || []), `${win?.name || winnerId}: ${state.duel.situation}`].slice(-20);
     state.hype += applyStyleBonus(state.profile.style === "skill" ? 420 : 280);
     if (state.duelWins >= 5) {
       unlock("duel5");
       unlock("undefeated");
-      confettiBurst(true);
-      toast("Пьедестал дуэлей открыт: ТОП-5 уже на сцене.", true);
     }
-    pushFeed(`Дуэль закрыта: ${win.name} забирает раунд.`, "important");
+    pushFeed(`Вопрос ${state.duelSeries.step}/20: ${win.name} забирает ответ.`, "important");
     clampStats();
-    confettiBurst(false);
-    startDuelSilent();
+    if (state.duelSeries.step >= 20) {
+      state.duelSeries.done = true;
+      awardDuelWinners();
+      confettiBurst(true);
+      toast("20 вопросов закрыты. Победители дуэлей подняты в номинациях.", true);
+    } else {
+      confettiBurst(false);
+      startDuelSilent();
+    }
     save();
     render();
   }
@@ -824,6 +859,7 @@
           <p class="small muted">Найдено: ${playable.length}. NikNegrey стоит первым. Выбери звезду и нажми «Продолжить».</p>
           <div class="actions"><button class="btn btn-magenta" id="openRoundBlogger" type="button">+ Создать своего блогера (на этот раунд)</button></div>
           ${(state.roundBloggers || []).length ? `<p class="small muted">Свои на этот раунд: ${state.roundBloggers.map((b) => esc(b.name)).join(", ")}</p>` : ""}
+          ${state.profile.personId === "niknegrey" ? `<label>Подписчики NikNegrey<input id="nikSubs" type="range" min="10000" max="20000000" step="10000" value="${state.startSubs || 279000}"><span class="small muted">${formatSubs(state.startSubs || 279000)}</span></label>` : ""}
           <div class="people-grid">${playShown.map((p) => `
             <button class="person-pick specular ${state.profile.personId === p.id ? "on" : ""} frame-${p.tier || "RISING"}" data-person="${p.id}">
               ${imgPerson(p)}
@@ -840,6 +876,7 @@
           <div class="form-row">
             <label>Никнейм<input id="nickInput" maxlength="24" value="${state.profile.nickname === "NikNegrey" || state.profile.nickname === "Бустер" ? "" : state.profile.nickname}" placeholder="Например, KingOfChat"></label>
             <label>Сквад<select id="squadInput">${Object.values(SLAY.SQUADS).map((s) => `<option value="${s.id}" ${state.profile.squad === s.id ? "selected" : ""}>${s.name}</option>`).join("")}</select></label>
+            <label>Популярность и подписчики<input id="customSubs" type="range" min="5000" max="15000000" step="5000" value="${state.career.subs || 120000}"><span class="small muted">${formatSubs(state.career.subs || 120000)}</span></label>
           </div>
           <div class="actions"><label class="btn btn-ghost">Загрузить своё фото<input id="customPhoto" type="file" accept="image/*" hidden></label></div>
           ${state.profile.avatar ? `<img src="${state.profile.avatar}" alt="аватар" style="width:96px;height:96px;border-radius:18px;margin-top:12px;object-fit:cover">` : ""}
@@ -908,6 +945,10 @@
     if (squad) squad.onchange = () => { state.profile.squad = squad.value; };
     const photo = $("#customPhoto");
     if (photo) bindPhotoInput(photo, (data) => { state.profile.avatar = data; });
+    const nikSubs = $("#nikSubs");
+    if (nikSubs) nikSubs.oninput = () => { state.startSubs = Number(nikSubs.value) || 279000; };
+    const customSubs = $("#customSubs");
+    if (customSubs) customSubs.oninput = () => { state.career.subs = Number(customSubs.value) || 120000; state.startSubs = state.career.subs; };
     const prev = $("#prevStep");
     if (prev) prev.onclick = () => { state.onboardStep = step - 1; render(); };
     $("#nextStep").onclick = () => {
@@ -928,6 +969,14 @@
         const p = person(state.profile.personId);
         state.profile.nickname = p.name;
         state.profile.squad = p.squad;
+        if (p.id === "niknegrey") {
+          const subs = Math.max(10000, Number(state.startSubs) || p.subs || 279000);
+          state.liveSubs.niknegrey = subs;
+          state.bloggerEdits.niknegrey = { ...(state.bloggerEdits.niknegrey || {}), subs };
+          syncCatalog(state);
+        }
+      } else {
+        state.career.subs = Math.max(5000, Number(state.career.subs) || 120000);
       }
       state.onboarded = true;
       state.view = "home";
@@ -1050,7 +1099,7 @@
         <div class="vote-box">
           ${self ? `<button class="btn btn-ghost" disabled>Это ты</button>` : `<button class="btn ${voted ? "btn-cyan" : "btn-gold"}" data-vote="${row.id}">${voted ? "Твой голос" : "Голос"}</button>`}
           ${state.profile.role === "judge" && !self ? `<button class="btn btn-magenta" data-boost="${row.id}">Буст x2</button>` : ""}
-          ${!self ? `<button class="btn btn-ghost" data-pr="${row.id}">Пиар</button><button class="btn btn-ghost" data-leak="${row.id}">Слив</button>` : ""}
+          ${!self ? `<button class="btn btn-ghost" data-pr="${row.id}" ${(state.campaignUsed || {})[`pr:${state.currentNom}:${row.id}`] ? "disabled" : ""}>${(state.campaignUsed || {})[`pr:${state.currentNom}:${row.id}`] ? "Пиар использован" : "Пиар · −12% энергии"}</button><button class="btn btn-ghost" data-leak="${row.id}" ${(state.campaignUsed || {})[`leak:${state.currentNom}:${row.id}`] ? "disabled" : ""}>${(state.campaignUsed || {})[`leak:${state.currentNom}:${row.id}`] ? "Слив использован" : "Слив · −10% энергии"}</button>` : ""}
         </div>
       </div>`;
     }).join("");
@@ -1080,16 +1129,25 @@
     if (!state.duel) startDuelSilent();
     const a = person(state.duel.a);
     const b = person(state.duel.b);
+    const series = state.duelSeries || { step: 0, max: 20, done: false, log: [] };
+    if (series.done) {
+      return `<section class="glass panel">
+        <h2>Дуэли закрыты</h2>
+        <p class="lead">Сыграно 20 вопросов. Победители получили буст в номинациях.</p>
+        <button class="btn btn-gold" id="duelReset">Новая серия</button>
+      </section>${podiumHtml("ТОП-5 дуэлей", state.duelScore)}`;
+    }
     return `<section class="glass panel">
-      <h2>Дуэль / Версус</h2>
+      <h2>Дуэль / вопрос ${series.step + 1} из 20</h2>
       <p class="lead">${state.duel.situation}</p>
-      <p class="small muted">Побед: ${state.duelWins} · серия: ${state.duelStreak}</p>
+      <p class="small muted">Побед: ${state.duelWins} · серия: ${state.duelStreak}. Максимум 20 вопросов, потом награждение в номинациях.</p>
       <div class="duel-wrap" style="margin-top:16px">
         <button class="glass duel-card" data-duel="${a.id}">${imgPerson(a, "duel-photo")}<h3>${a.name}</h3><p class="small muted">${squadMeta(a.squad).name}</p></button>
         <div class="vs">VS</div>
         <button class="glass duel-card" data-duel="${b.id}">${imgPerson(b, "duel-photo")}<h3>${b.name}</h3><p class="small muted">${squadMeta(b.squad).name}</p></button>
       </div>
-    </section>${state.duelWins >= 5 ? podiumHtml("ТОП-5 дуэлей", state.duelScore) : ""}`;
+      <div class="actions"><button class="btn btn-ghost" id="duelFinish">Завершить серию и наградить</button></div>
+    </section>${series.step >= 5 ? podiumHtml("ТОП-5 дуэлей", state.duelScore) : ""}`;
   }
 
   function feedKind(item) {
@@ -1249,7 +1307,8 @@
     ];
     return items.map(([id, label]) => {
       const used = state.cooldowns[id];
-      return `<button class="btn ${used ? "btn-ghost" : "btn-cyan"}" data-cool="${id}" ${used ? "disabled" : ""}>${used ? `${label} · Использовано` : label}</button>`;
+      const cost = { promo: 10, trend: 12, inside: 8, ads: 15 }[id] || 10;
+      return `<button class="btn ${used ? "btn-ghost" : "btn-cyan"}" data-cool="${id}" ${used ? "disabled" : ""}>${used ? `${label} · Использовано` : `${label} · −${cost}% энергии`}</button>`;
     }).join("");
   }
 
@@ -1299,13 +1358,13 @@
   }
 
   function ensureBracket() {
-    if (state.bracket?.seed === state.seasonSeed && state.bracket.matches) return;
-    const rand = SLAY.mulberry32(SLAY.hashSeed(`${state.seasonSeed}-battle`));
+    if (state.bracket?.seed === state.seasonSeed && state.bracket.matches && (state.bracket.champion || state.bracket.size === 32)) return;
+    const rand = SLAY.mulberry32(SLAY.hashSeed(`${state.seasonSeed}-battle32`));
     const ranked = [...SLAY.CATALOG].sort((a, b) => ((state.battleWins[b.id] || 0) - (state.battleWins[a.id] || 0)) || ((a.rank || 999) - (b.rank || 999)));
-    const pool = ranked.slice(0, 16).sort(() => rand() - 0.5);
+    const pool = ranked.slice(0, 32).sort(() => rand() - 0.5);
     const matches = [];
-    for (let i = 0; i < 16; i += 2) matches.push({ a: pool[i].id, b: pool[i + 1].id, winner: "" });
-    state.bracket = { seed: state.seasonSeed, round: "1/8", matches, champion: "" };
+    for (let i = 0; i < 32; i += 2) matches.push({ a: pool[i].id, b: pool[i + 1].id, winner: "" });
+    state.bracket = { seed: state.seasonSeed, size: 32, round: "1/16", matches, champion: "" };
   }
 
   function battleView() {
@@ -1317,7 +1376,7 @@
     }
     return `<section class="glass panel">
       <h2>Баттл · ${b.round}</h2>
-      <p class="lead">Выбери, кто проходит дальше. Сетка собрана из сильнейших блогеров СНГ.</p>
+      <p class="lead">32 участника СНГ. Выбери, кто проходит дальше.</p>
       <div class="bracket">${b.matches.map((m, i) => {
         const a = person(m.a);
         const c = person(m.b);
@@ -1406,12 +1465,17 @@
     $$("[data-career]").forEach((btn) => btn.onclick = () => doCareer(btn.dataset.career));
     $$("[data-edit]").forEach((btn) => btn.onclick = () => openEditModal(btn.dataset.edit));
     $$("[data-cool]").forEach((btn) => btn.onclick = () => runCooldown(btn.dataset.cool));
-    $$("[data-feed]").forEach((card) => card.onclick = (e) => {
-      if (e.target.closest("button")) return;
-      state.feedOpen = state.feedOpen === card.dataset.feed ? "" : card.dataset.feed;
+    const duelReset = $("#duelReset");
+    if (duelReset) duelReset.onclick = () => { state.duelSeries = { step: 0, max: 20, done: false, log: [] }; startDuelSilent(); save(); render(); };
+    const duelFinish = $("#duelFinish");
+    if (duelFinish) duelFinish.onclick = () => {
+      if (!state.duelSeries) state.duelSeries = { step: 0, max: 20, done: false, log: [] };
+      state.duelSeries.done = true;
+      awardDuelWinners();
+      confettiBurst(true);
+      save();
       render();
-    });
-    $$("[data-react]").forEach((btn) => btn.onclick = (e) => { e.stopPropagation(); reactFeed(btn.dataset.feedId, btn.dataset.react); });
+    };
     $$("[data-feed-filter]").forEach((btn) => btn.onclick = () => { state.feedFilter = btn.dataset.feedFilter; render(); });
     const openRound = $("#openRoundBlogger");
     if (openRound) openRound.onclick = () => openRoundBloggerModal();
@@ -1502,8 +1566,15 @@
     const nom = nomById[state.currentNom];
     const row = state.rankings[state.currentNom]?.find((n) => n.id === nomineeId);
     if (!nom || !row) return;
+    const usedKey = `${kind}:${state.currentNom}:${nomineeId}`;
+    if (!state.campaignUsed) state.campaignUsed = {};
+    if (state.campaignUsed[usedKey]) return toast("Это действие уже использовано");
+    const energyCost = kind === "pr" ? 12 : 10;
+    if ((state.career.energy ?? 100) < energyCost) return toast("Мало энергии персонажа");
     const cost = kind === "pr" ? 350 : 280;
     if (state.hype < cost) return toast("Не хватает хайпа на эту кампанию.");
+    state.career.energy -= energyCost;
+    state.campaignUsed[usedKey] = true;
     state.hype -= cost;
     if (kind === "pr") {
       row.votes += 18000;
@@ -1581,7 +1652,7 @@
       } else {
         const next = [];
         for (let i = 0; i < winners.length; i += 2) next.push({ a: winners[i], b: winners[i + 1], winner: "" });
-        const labels = { 8: "1/8", 4: "1/4", 2: "Полуфинал", 1: "Финал" };
+        const labels = { 16: "1/16", 8: "1/8", 4: "1/4", 2: "Полуфинал", 1: "Финал" };
         state.bracket.matches = next;
         state.bracket.round = labels[next.length] || "Финал";
       }
@@ -1811,6 +1882,12 @@
       ads: { subs: 19000, hype: 90, text: "Реклама привела новую аудиторию." }
     };
     const act = table[id];
+    const energyCost = { promo: 10, trend: 12, inside: 8, ads: 15 }[id] || 10;
+    if ((state.career.energy ?? 100) < energyCost) {
+      state.cooldowns[id] = false;
+      return toast("Мало энергии персонажа");
+    }
+    state.career.energy -= energyCost;
     const fail = Math.random() < 0.25;
     shiftPlayerSubs(fail ? -Math.round(Math.abs(act.subs) * 0.4) : act.subs);
     state.hype += fail ? 20 : act.hype;
@@ -1823,8 +1900,8 @@
   function reactFeed(id, kind) {
     const item = state.feed.find((row, index) => (row.id || String(index)) === String(id));
     if (!item) return;
-    if (kind === "like") { item.likes = (item.likes || 0) + 1; state.hype += 12; state.loyalty = Math.min(100, state.loyalty + 1); }
-    if (kind === "dislike") { item.dislikes = (item.dislikes || 0) + 1; state.hate = Math.min(100, state.hate + 2); }
+    if (kind === "like") { item.likes = (item.likes || 0) + 1; state.hype += 12; state.loyalty = Math.min(100, state.loyalty + 1); toast("Лайк поставлен"); }
+    if (kind === "dislike") { item.dislikes = (item.dislikes || 0) + 1; state.hate = Math.min(100, state.hate + 2); toast("Дизлайк поставлен"); }
     if (kind === "comment") {
       const text = "Чат ответил: сезон ещё не закрыт.";
       item.comments = [...(item.comments || []), text];
@@ -1878,6 +1955,7 @@
       const list = $("#feedList");
       if (list) list.innerHTML = state.feed.slice(0, 12).map(feedCard).join("");
       save();
+      render();
     }, 12000);
   }
 
@@ -1909,6 +1987,19 @@
 
   document.addEventListener("click", (e) => {
     if (e.target.closest("button")) playTone(e.target.closest("[data-view]") ? "tab" : "click");
+    const reactBtn = e.target.closest("[data-react]");
+    if (reactBtn && state.onboarded) {
+      e.stopPropagation();
+      reactFeed(reactBtn.dataset.feedId, reactBtn.dataset.react);
+      return;
+    }
+    const feedCardEl = e.target.closest("[data-feed]");
+    if (feedCardEl && state.onboarded && !e.target.closest("button")) {
+      state.feedOpen = state.feedOpen === feedCardEl.dataset.feed ? "" : feedCardEl.dataset.feed;
+      save();
+      render();
+      return;
+    }
     const viewBtn = e.target.closest("[data-view]");
     if (viewBtn && state.onboarded) {
       state.view = viewBtn.dataset.view;

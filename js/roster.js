@@ -114,7 +114,6 @@ const EXTRA_REAL = [
   { id: "ivleeva", name: "Настя Ивлеева", nick: "Ivleeva", squad: "show", gender: "f", subs: 7400000, platform: "YouTube", genre: "Шоу", vibe: "Шоу, юмор и большая русскоязычная сцена.", quote: "Если смешно, значит залетело." },
   { id: "galich", name: "Ида Галич", nick: "Galich", squad: "show", gender: "f", subs: 6900000, platform: "YouTube", genre: "Шоу", vibe: "Интервью, юмор и свой YouTube-вайб.", quote: "Сначала разговор, потом хайп." },
   { id: "hardplay", name: "Хард Плей", nick: "HardPlay", squad: "youtube", gender: "m", subs: 5600000, platform: "YouTube", genre: "Игры", vibe: "Летсплеи и олдскульный YouTube.", quote: "Ещё одна серия — и спать." },
-  { id: "slivki", name: "Сливки Шоу", nick: "SlivkiShow", squad: "youtube", gender: "m", subs: 5400000, platform: "YouTube", genre: "Юмор", vibe: "Скетчи и свой узнаваемый юмор.", quote: "Если смешно — ролик мой." },
   { id: "macan", name: "MACAN", nick: "MACAN", squad: "music", gender: "m", subs: 5100000, platform: "YouTube", genre: "Музыка", vibe: "Треки, которые крутит весь чат.", quote: "Чат уже знает припев." },
   { id: "zivert", name: "Zivert", nick: "Zivert", squad: "music", gender: "f", subs: 4700000, platform: "YouTube", genre: "Музыка", vibe: "Поп-сцена и большие клипы.", quote: "Клип вышел — зал уже поёт." },
   { id: "monetochka", name: "Монеточка", nick: "Monetochka", squad: "music", gender: "f", subs: 4300000, platform: "YouTube", genre: "Музыка", vibe: "Свой голос и своя большая аудитория.", quote: "Песня важнее шума." },
@@ -140,11 +139,79 @@ const EXTRA_REAL = [
   { id: "navai", name: "Navai", nick: "Navai", squad: "music", gender: "m", subs: 430000, platform: "YouTube", genre: "Музыка", vibe: "Поп-рэп и свой чарт.", quote: "Сначала трек, потом корона." },
   { id: "poperechny", name: "Даня Поперечный", nick: "Poperechny", squad: "show", gender: "m", subs: 390000, platform: "YouTube", genre: "Стендап", vibe: "Стендап и свой большой YouTube.", quote: "Если зал смеётся, я уже победил." },
   { id: "ptushkin", name: "Антон Птушкин", nick: "Ptushkin", squad: "youtube", gender: "m", subs: 350000, platform: "YouTube", genre: "Тревел", vibe: "Украинский тревел-YouTube, который смотрит весь СНГ.", quote: "Мир большой, а ролик всё равно мой." },
-  { id: "labelcom", name: "LABELCOM", nick: "LABELCOM", squad: "show", gender: "m", subs: 310000, platform: "YouTube", genre: "Шоу", vibe: "Подкасты и шоу русскоязычной сцены.", quote: "Сначала разговор, потом хайп." }
+  { id: "labelcom", name: "Лейблком", nick: "LABELCOM", squad: "show", gender: "m", subs: 310000, platform: "YouTube", genre: "Шоу", vibe: "Подкасты и шоу русскоязычной сцены.", quote: "Сначала разговор, потом хайп." },
+  { id: "klap", name: "Катя Клэп", nick: "KateClapp", squad: "youtube", gender: "f", subs: 7200000, platform: "YouTube", genre: "Влоги", vibe: "Русскоязычные влоги и свой большой YouTube.", quote: "Сначала история, потом хайп." },
+  { id: "spilberg", name: "Саша Спилберг", nick: "SashaSpilberg", squad: "youtube", gender: "f", subs: 6100000, platform: "YouTube", genre: "Влоги", vibe: "Влоги, музыка и русскоязычная аудитория.", quote: "Кадр готов. Зал тоже." },
+  { id: "maryanaro", name: "Марьяна Ро", nick: "MaryanaRo", squad: "youtube", gender: "f", subs: 5800000, platform: "YouTube", genre: "Влоги", vibe: "Влоги и свой русскоязычный фандом.", quote: "Если искренне, значит залетело." },
+  { id: "sobolev", name: "Николай Соболев", nick: "Sobolev", squad: "youtube", gender: "m", subs: 5200000, platform: "YouTube", genre: "Шоу", vibe: "Шоу и разборы русскоязычного YouTube.", quote: "Сначала факт, потом корона." },
+  { id: "amiran", name: "Амиран Сардаров", nick: "Amiran", squad: "youtube", gender: "m", subs: 4900000, platform: "YouTube", genre: "Влоги", vibe: "Дневник хача и большой русскоязычный YouTube.", quote: "Если честно, чат остаётся." },
+  { id: "davydych", name: "Эрик Давидыч", nick: "Davidych", squad: "auto", gender: "m", subs: 4500000, platform: "YouTube", genre: "Авто", vibe: "Автоблог, который смотрит весь СНГ.", quote: "Сначала мотор, потом голос." },
+  { id: "larin", name: "Ларин", nick: "Larin", squad: "show", gender: "m", subs: 2800000, platform: "YouTube", genre: "Шоу", vibe: "Русскоязычные шоу и свой громкий YouTube.", quote: "Если зал орёт, выпуск удался." },
+  { id: "brb", name: "Биг Рашн Босс", nick: "BigRussianBoss", squad: "show", gender: "m", subs: 2100000, platform: "YouTube", genre: "Шоу", vibe: "Шоу и русскоязычный юмор.", quote: "Сначала панч, потом статуэтка." },
+  { id: "thisman", name: "Стас Давыдов", nick: "ThisIsHorosho", squad: "youtube", gender: "m", subs: 3300000, platform: "YouTube", genre: "Юмор", vibe: "This is Хорошо и свой русскоязычный YouTube.", quote: "Если смешно, ролик мой." },
+  { id: "mamix", name: "Мамикс", nick: "Mamix", squad: "youtube", gender: "m", subs: 9800000, platform: "YouTube", genre: "Челленджи", vibe: "Челленджи и огромная русскоязычная аудитория.", quote: "Если челлендж, то на весь зал." },
+  { id: "himan", name: "Хаймен", nick: "HiMan", squad: "youtube", gender: "m", subs: 4100000, platform: "YouTube", genre: "Челленджи", vibe: "Челленджи русскоязычного YouTube.", quote: "Ещё один дубль — и ролик готов." },
+  { id: "adam", name: "Адам Томас", nick: "AdamThomas", squad: "youtube", gender: "m", subs: 1500000, platform: "YouTube", genre: "Влоги", vibe: "Влоги на русском и свой YouTube.", quote: "Сначала кадр, потом хайп." },
+  { id: "gladkiy", name: "Гладкий", nick: "Gladkiy", squad: "show", gender: "m", subs: 890000, platform: "YouTube", genre: "Шоу", vibe: "Русскоязычные шоу и свой чат.", quote: "Если живо, значит моё." },
+  { id: "dkincc", name: "Даня Комков", nick: "DK", squad: "youtube", gender: "m", subs: 760000, platform: "YouTube", genre: "Влоги", vibe: "Влоги русскоязычного YouTube.", quote: "Сначала история, потом голос." },
+  { id: "paramount", name: "Парампампам", nick: "Parampampam", squad: "youtube", gender: "m", subs: 1250000, platform: "YouTube", genre: "Игры", vibe: "Игровой русскоязычный YouTube.", quote: "Ещё одна катка — и спать." },
+  { id: "frost", name: "Фрост", nick: "Frost", squad: "youtube", gender: "m", subs: 2400000, platform: "YouTube", genre: "Игры", vibe: "Майнкрафт и русскоязычный YouTube.", quote: "Сервер жив, пока я в кадре." },
+  { id: "lololoshka", name: "Лололошка", nick: "Lololoshka", squad: "youtube", gender: "m", subs: 9800000, platform: "YouTube", genre: "Игры", vibe: "Майнкрафт-сериалы, которые смотрит весь СНГ.", quote: "Серия вышла — сезон тоже." },
+  { id: "kompot", name: "Компот", nick: "Kompot", squad: "youtube", gender: "m", subs: 8700000, platform: "YouTube", genre: "Игры", vibe: "Майнкрафт и огромная русскоязычная аудитория.", quote: "Если смешно детям, ролик мой." },
+  { id: "evgexa", name: "Евгеха", nick: "Evgexa", squad: "youtube", gender: "m", subs: 1900000, platform: "YouTube", genre: "Игры", vibe: "Игровой русскоязычный YouTube.", quote: "Ещё одна серия." },
+  { id: "demaster", name: "Демастер", nick: "Demaster", squad: "youtube", gender: "m", subs: 1700000, platform: "YouTube", genre: "Игры", vibe: "Игры и русскоязычный чат.", quote: "Сначала катка, потом хайп." },
+  { id: "zakviel", name: "Заквиель", nick: "Zakviel", squad: "youtube", gender: "m", subs: 3100000, platform: "YouTube", genre: "Игры", vibe: "Майнкрафт и русскоязычный YouTube.", quote: "Мир большой, а серия моя." },
+  { id: "dushnila", name: "Душнила", nick: "Dushnila", squad: "youtube", gender: "m", subs: 2100000, platform: "YouTube", genre: "Игры", vibe: "Майнкрафт-шоу русскоязычного YouTube.", quote: "Если душно, значит честно." },
+  { id: "nerkin", name: "Неркин", nick: "Nerkin", squad: "youtube", gender: "m", subs: 5400000, platform: "YouTube", genre: "Игры", vibe: "Майнкрафт и свой большой фандом.", quote: "Сервер не спит." },
+  { id: "pwgood", name: "Пугод", nick: "PWGood", squad: "youtube", gender: "m", subs: 6200000, platform: "YouTube", genre: "Игры", vibe: "Майнкрафт-приключения на русском.", quote: "Если история цепляет, зал остаётся." },
+  { id: "deb", name: "Деб", nick: "Deb", squad: "youtube", gender: "m", subs: 2800000, platform: "YouTube", genre: "Игры", vibe: "Игровой русскоязычный YouTube.", quote: "Ещё один ролик — и точно всё." },
+  { id: "windy31", name: "Винди", nick: "Windy31", squad: "youtube", gender: "m", subs: 7400000, platform: "YouTube", genre: "Игры", vibe: "Хорроры и русскоязычный YouTube.", quote: "Если страшно, выпуск удался." },
+  { id: "pozitiv", name: "Позитив", nick: "Pozitiv", squad: "youtube", gender: "m", subs: 1600000, platform: "YouTube", genre: "Игры", vibe: "Игры и русскоязычный чат.", quote: "Сначала победа, потом хайп." },
+  { id: "alexboyko", name: "Алекс Бойко", nick: "AlexBoyko", squad: "youtube", gender: "m", subs: 980000, platform: "YouTube", genre: "Игры", vibe: "Игровой русскоязычный YouTube.", quote: "Катка закрыта." },
+  { id: "seledka", name: "Селёдка", nick: "Seledka", squad: "solo", gender: "m", subs: 420000, platform: "Twitch", genre: "Игры", vibe: "Русскоязычный игровой стример.", quote: "Чат дома." },
+  { id: "lasqa", name: "Ласка", nick: "Lasqa", squad: "queens", gender: "f", subs: 680000, platform: "Twitch", genre: "Чат", vibe: "Русскоязычный Just Chatting.", quote: "Корона любит спокойных." },
+  { id: "olyashaa", name: "Оляша", nick: "Olyashaa", squad: "queens", gender: "f", subs: 910000, platform: "Twitch", genre: "Чат", vibe: "Стримы и русскоязычный чат.", quote: "Если чат живой, эфир мой." },
+  { id: "fruktozka", name: "Фруктозка", nick: "Fruktozka", squad: "queens", gender: "f", subs: 370000, platform: "Twitch", genre: "Чат", vibe: "Русскоязычные стримы.", quote: "Сначала вайб, потом голос." },
+  { id: "gennady", name: "Геннадий Горин", nick: "GennadyGorin", squad: "show", gender: "m", subs: 1100000, platform: "YouTube", genre: "Юмор", vibe: "Русскоязычный юмор и шоу.", quote: "Если смешно, зал мой." },
+  { id: "usachev2", name: "Антон Лапенко", nick: "Lapenko", squad: "show", gender: "m", subs: 2600000, platform: "YouTube", genre: "Юмор", vibe: "Скетчи, которые знает весь русскоязычный YouTube.", quote: "Образ готов." },
+  { id: "kharlamov", name: "Гарик Харламов", nick: "Kharlamov", squad: "show", gender: "m", subs: 1800000, platform: "YouTube", genre: "Юмор", vibe: "Юмор и большая русскоязычная сцена.", quote: "Если зал смеётся, я уже в плюсе." },
+  { id: "dorohov", name: "Денис Дорохов", nick: "Dorohov", squad: "show", gender: "m", subs: 1400000, platform: "YouTube", genre: "Юмор", vibe: "Шоу и русскоязычный юмор.", quote: "Сначала шутка, потом корона." },
+  { id: "zhuravlev", name: "Игорь Журавлёв", nick: "Zhuravlev", squad: "show", gender: "m", subs: 720000, platform: "YouTube", genre: "Шоу", vibe: "Подкасты и русскоязычные шоу.", quote: "Сначала разговор." },
+  { id: "label2", name: "Вписка", nick: "Vpiska", squad: "show", gender: "m", subs: 1600000, platform: "YouTube", genre: "Шоу", vibe: "Подкасты русскоязычной сцены.", quote: "Вопрос важнее хайпа." },
+  { id: "plusstudio", name: "Плюс Студия", nick: "PlusStudio", squad: "show", gender: "m", subs: 640000, platform: "YouTube", genre: "Шоу", vibe: "Русскоязычные шоу и интервью.", quote: "Сначала гость, потом клип." },
+  { id: "chbd", name: "Что было дальше", nick: "CHBD", squad: "show", gender: "m", subs: 2900000, platform: "YouTube", genre: "Шоу", vibe: "Шоу, которое смотрит весь СНГ.", quote: "Если история дикая, выпуск мой." },
+  { id: "impro", name: "Импровизация", nick: "Impro", squad: "show", gender: "m", subs: 2100000, platform: "YouTube", genre: "Шоу", vibe: "Импровизационное русскоязычное шоу.", quote: "Сцена живая." },
+  { id: "kvn", name: "КВН Live", nick: "KVN", squad: "show", gender: "m", subs: 1300000, platform: "YouTube", genre: "Юмор", vibe: "Русскоязычный юмор большой сцены.", quote: "Зал уже смеётся." },
+  { id: "label3", name: "Азамат Мусагалиев", nick: "Musagaliev", squad: "show", gender: "m", subs: 990000, platform: "YouTube", genre: "Юмор", vibe: "Юмор и русскоязычные шоу.", quote: "Если точно, значит смешно." },
+  { id: "dorokhov2", name: "Сергей Матвиенко", nick: "Matvienko", squad: "show", gender: "m", subs: 870000, platform: "YouTube", genre: "Шоу", vibe: "Подкасты и русскоязычный юмор.", quote: "Сначала панч." },
+  { id: "shastun", name: "Антон Шастун", nick: "Shastun", squad: "show", gender: "m", subs: 1750000, platform: "YouTube", genre: "Шоу", vibe: "Шоу и русскоязычный YouTube.", quote: "Если живо, выпуск мой." },
+  { id: "pozov", name: "Дмитрий Позов", nick: "Pozov", squad: "show", gender: "m", subs: 1680000, platform: "YouTube", genre: "Шоу", vibe: "Шоу и свой русскоязычный чат.", quote: "Сначала игра, потом хайп." },
+  { id: "gladvalakas", name: "Глад Валакас", nick: "GladValakas", squad: "solo", gender: "m", subs: 780000, platform: "YouTube", genre: "Шоу", vibe: "Русскоязычный хайп и свой культ.", quote: "Если громко, значит я." },
+  { id: "s1mple", name: "Симпл", nick: "s1mple", squad: "cs", gender: "m", subs: 1900000, platform: "Twitch", genre: "CS", vibe: "Украинская CS-легенда русскоязычной сцены.", quote: "Раунд закрыт." },
+  { id: "electro", name: "Электроник", nick: "electroNic", squad: "cs", gender: "m", subs: 620000, platform: "Twitch", genre: "CS", vibe: "CS и русскоязычные шоу-матчи.", quote: "Сначала аим." },
+  { id: "perfecto", name: "Перфекто", nick: "Perfecto", squad: "cs", gender: "m", subs: 410000, platform: "Twitch", genre: "CS", vibe: "CS русскоязычного СНГ.", quote: "Карта моя." },
+  { id: "hobbit", name: "Хоббит", nick: "Hobbit", squad: "cs", gender: "m", subs: 380000, platform: "Twitch", genre: "CS", vibe: "Казахстанская CS-сцена.", quote: "Сначала вход." },
+  { id: "nafany", name: "Нафаня", nick: "nafany", squad: "cs", gender: "m", subs: 450000, platform: "Twitch", genre: "CS", vibe: "Русскоязычный CS.", quote: "Раунд ещё не закончен." },
+  { id: "sh1ro", name: "Широ", nick: "sh1ro", squad: "cs", gender: "m", subs: 520000, platform: "Twitch", genre: "CS", vibe: "CS и русскоязычный чат.", quote: "Тихо, но точно." },
+  { id: "donk", name: "Донк", nick: "donk", squad: "cs", gender: "m", subs: 860000, platform: "Twitch", genre: "CS", vibe: "Новая русскоязычная CS-звезда.", quote: "Если стреляю, раунд мой." },
+  { id: "m0nesy", name: "Монеси", nick: "m0NESY", squad: "cs", gender: "m", subs: 740000, platform: "Twitch", genre: "CS", vibe: "Русскоязычная CS-сцена.", quote: "Сначала пик." },
+  { id: "jl", name: "Джейэл", nick: "jL", squad: "cs", gender: "m", subs: 330000, platform: "Twitch", genre: "CS", vibe: "CS СНГ.", quote: "Катка закрыта." },
+  { id: "b1t", name: "Бит", nick: "b1t", squad: "cs", gender: "m", subs: 360000, platform: "Twitch", genre: "CS", vibe: "Украинский CS русскоязычной сцены.", quote: "Сначала фраг." },
+  { id: "yekindar", name: "Екиндар", nick: "YEKINDAR", squad: "cs", gender: "m", subs: 290000, platform: "Twitch", genre: "CS", vibe: "CS русскоязычного комьюнити.", quote: "Вход мой." },
+  { id: "dota_solo", name: "Соло", nick: "Solo", squad: "solo", gender: "m", subs: 640000, platform: "Twitch", genre: "Дота", vibe: "Дота русскоязычной сцены.", quote: "Фонтан не спит." },
+  { id: "dendi", name: "Денди", nick: "Dendi", squad: "solo", gender: "m", subs: 890000, platform: "Twitch", genre: "Дота", vibe: "Украинская дота-легенда.", quote: "Мид мой." },
+  { id: "puppey", name: "Паппи", nick: "Puppey", squad: "solo", gender: "m", subs: 410000, platform: "Twitch", genre: "Дота", vibe: "Дота СНГ.", quote: "Сначала драфт." },
+  { id: "noone", name: "Нун", nick: "No[o]ne", squad: "solo", gender: "m", subs: 370000, platform: "Twitch", genre: "Дота", vibe: "Русскоязычная дота.", quote: "Если мид, то мой." },
+  { id: "ramzes", name: "Рамзес", nick: "Ramzes", squad: "solo", gender: "m", subs: 450000, platform: "Twitch", genre: "Дота", vibe: "Дота и русскоязычный чат.", quote: "Катка ещё жива." },
+  { id: "alohadance", name: "Алоха", nick: "AlohaDance", squad: "solo", gender: "m", subs: 980000, platform: "Twitch", genre: "Дота", vibe: "Дота-стримы на русском.", quote: "Если смешно, чат остаётся." },
+  { id: "ns", name: "Яторо", nick: "Yatoro", squad: "solo", gender: "m", subs: 560000, platform: "Twitch", genre: "Дота", vibe: "Русскоязычная дота-сцена.", quote: "Сначала фарм." },
+  { id: "torontotokyo", name: "Торонто", nick: "TorontoTokyo", squad: "solo", gender: "m", subs: 720000, platform: "Twitch", genre: "Дота", vibe: "Дота-хайп на русском.", quote: "Если ор, значит катка." },
+  { id: "just_ns2", name: "Найс", nick: "Nice", squad: "solo", gender: "m", subs: 280000, platform: "Twitch", genre: "Игры", vibe: "Русскоязычный игровой стример.", quote: "Чат дома." },
 ];
 
+const FOREIGN_BLOCK = ["mrbeast", "mr beast", "ishowspeed", "pewdiepie", "kaicenat", "kai cenat", "adin ross", "pokimane"];
 const GEN_FIRST = ["Ника", "Лера", "Марк", "Тимур", "Соня", "Артём", "Мира", "Глеб", "Кира", "Рома", "Ева", "Даня", "Алина", "Саша", "Полина", "Илья", "Варя", "Матвей", "Лиза", "Егор"];
-const GEN_LAST = ["Нова", "Рейв", "Кэш", "Вайб", "Шторм", "Пиксель", "Лайт", "Дрифт", "Фокус", "Бит", "Спарк", "Квест", "Норд", "Флейм", "Скай", "Роут", "Прайм", "Эхо", "Глитч", "Вектор"];
+const GEN_LAST = ["Иванов", "Петров", "Смирнов", "Кузнецов", "Попов", "Соколов", "Лебедев", "Козлов", "Новиков", "Морозов", "Волков", "Соловьёв", "Васильев", "Зайцев", "Павлов", "Семёнов", "Голубев", "Виноградов", "Богданов", "Воробьёв"];
 const PLATFORMS = ["Twitch", "YouTube", "TikTok", "Kick"];
 const GENRES = ["IRL", "Игры", "Юмор", "Музыка", "Спорт", "Авто"];
 const GEN_SQUADS = ["solo", "irl", "youtube", "queens", "cs", "show", "tiktok", "kick", "music", "sport", "auto", "freak", "hazyaeva"];
@@ -199,7 +266,7 @@ function enrichReal(person) {
 SLAY.BASE_PEOPLE = SLAY.PEOPLE.map((person) => ({ ...person }));
 
 SLAY.generateFullRoster = function generateFullRoster() {
-  const known = SLAY.BASE_PEOPLE.map(enrichReal);
+  let known = SLAY.BASE_PEOPLE.map(enrichReal);
   EXTRA_REAL.forEach((item) => {
     if (!known.some((p) => p.id === item.id)) {
       known.push({
@@ -209,6 +276,10 @@ SLAY.generateFullRoster = function generateFullRoster() {
         real: true
       });
     }
+  });
+  known = known.filter((person) => {
+    const hay = `${person.id} ${person.name} ${person.nick}`.toLowerCase();
+    return !FOREIGN_BLOCK.some((bad) => hay.includes(bad));
   });
   known.sort((a, b) => b.subs - a.subs);
 
@@ -232,7 +303,7 @@ SLAY.generateFullRoster = function generateFullRoster() {
         squad: GEN_SQUADS[n % GEN_SQUADS.length],
         photo: "",
         gender: n % 3 === 0 ? "f" : "m",
-        vibe: `${genre}-автор из СНГ на ${platform}. Свой чат, свой прайм и шанс выстрелить в номинациях.`,
+        vibe: `Русскоязычный ${genre.toLowerCase()}-автор из СНГ на ${platform}. Свой чат, свой прайм и шанс выстрелить в номинациях.`,
         quote: "Меня ещё не все знают. Но сезон длинный.",
         subs: Math.round(268000 - ((generated.length + 1) / Math.max(need, 1)) * 188000),
         platform,
