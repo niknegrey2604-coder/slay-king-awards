@@ -90,7 +90,7 @@
     ranksRev: 2,
     seasonSeed: "",
     soundOn: true,
-    career: { subs: 120000, pop: 55, actions: 0, energy: 100, done: {} },
+    career: { subs: 120000, pop: 55, popReady: false, actions: 0, energy: 100, done: {} },
     bracket: null,
     fameSaved: false,
     profile: {
@@ -524,9 +524,46 @@
     return votesBelowTail(nomId);
   }
 
+  function clampPop(value) {
+    return Math.max(1, Math.min(100, Math.round(Number(value) || 1)));
+  }
+
+  function syncPlayerPop() {
+    if (!state.career) state.career = { subs: 120000, pop: 55, popReady: false, actions: 0, energy: 100, done: {} };
+    if (state.profile.kind === "custom") {
+      state.career.pop = clampPop(state.career.pop || 55);
+      state.career.popReady = true;
+      return;
+    }
+    const personNow = currentPlayerPerson();
+    if (!personNow) return;
+    if (!state.career.popReady) {
+      state.career.pop = clampPop(SLAY.popularityOf(personNow));
+      state.career.popReady = true;
+    } else {
+      state.career.pop = clampPop(state.career.pop);
+    }
+    personNow.pop = state.career.pop;
+  }
+
   function playerPop() {
-    if (state.profile.kind === "custom") return state.career.pop || 55;
+    if (state.profile.kind === "custom") return clampPop(state.career.pop || 55);
+    if (state.career?.popReady) return clampPop(state.career.pop);
     return SLAY.popularityOf(currentPlayerPerson());
+  }
+
+  function shiftPlayerPop(delta) {
+    syncPlayerPop();
+    const before = playerPop();
+    state.career.pop = clampPop(before + delta);
+    state.career.popReady = true;
+    if (state.profile.kind !== "custom") {
+      const personNow = currentPlayerPerson();
+      if (personNow) personNow.pop = state.career.pop;
+      rerankCatalog();
+    }
+    const gained = state.career.pop - before;
+    if (gained) toast(`Популярность: ${gained > 0 ? "+" : ""}${gained}`);
   }
 
   const DIRECTIONS = [
@@ -1240,6 +1277,8 @@
         const p = person(state.profile.personId);
         state.profile.nickname = p.name;
         state.profile.squad = p.squad;
+        state.career.pop = clampPop(SLAY.popularityOf(p));
+        state.career.popReady = true;
       } else {
         state.career.subs = Math.max(1000, Number(state.career.subs) || 120000);
         state.career.pop = Math.max(1, Math.min(100, Number(state.career.pop) || 55));
@@ -1460,7 +1499,7 @@
   function studioView() {
     return `<section class="glass panel">
       <h2>Студия и соцсети</h2>
-      <p class="lead">Пока конверты тёплые, качай каналы. Задания тратят энергию и дают хайп.</p>
+      <p class="lead">Пока конверты тёплые, качай каналы. Задания тратят энергию, дают хайп и поднимают популярность на 1.</p>
       <div class="stats" style="margin:12px 0">
         <div class="stat"><span>YouTube</span><b>${state.social.yt}</b></div>
         <div class="stat"><span>TikTok</span><b>${state.social.tt}</b></div>
@@ -1489,7 +1528,8 @@
     state.hype += applyStyleBonus(t.hype);
     if (t.hate) state.hate += t.hate;
     state.social.tasks += 1;
-    state.studioLog.unshift(`${t.name}: +${t.hype} хайпа, каналы подросли.`);
+    shiftPlayerPop(1);
+    state.studioLog.unshift(`${t.name}: +${t.hype} хайпа, каналы подросли, популярность +1.`);
     state.studioLog = state.studioLog.slice(0, 8);
     pushFeed(`${currentPlayerPerson().name} закрыл задание «${t.name}».`);
     if (state.social.tasks >= 5) unlock("social");
@@ -1592,10 +1632,11 @@
     const energy = state.career.energy ?? 100;
     return `<section class="glass panel">
       <h2>Карьера: Road to #1</h2>
-      <p class="lead">Энергия персонажа тратится на каждый ход. Действия доступны один раз за сезон. Выпусти песню — и свой трек попадёт в номинацию «Трек года».</p>
+      <p class="lead">Здесь можно зарабатывать популярность. Энергия тратится на каждый ход, действия доступны один раз за сезон. Удачный ход поднимает популярность на 1–2 пункта, провал снимает 1. Выпусти песню — и свой трек попадёт в номинацию «Трек года».</p>
       <div class="stats">
         <div class="stat"><span>Место</span><b>#${rank} / ${SLAY.CATALOG.length}</b></div>
         <div class="stat"><span>Подписчики</span><b>${Number(subs).toLocaleString("ru-RU")}</b></div>
+        <div class="stat"><span>Популярность</span><b>${playerPop()} / 100</b></div>
         <div class="stat"><span>Энергия</span><b>${energy}%</b></div>
         <div class="stat"><span>Хайп</span><b>${state.hype}</b></div>
       </div>
@@ -1605,7 +1646,7 @@
         const done = state.career.done?.[id];
         return `<article class="glass nom-card specular">
           <h3>${name}</h3>
-          <p class="small muted">−${cost}% энергии · шанс на ${formatSubs(gain)} или небольшой слив</p>
+          <p class="small muted">−${cost}% энергии · шанс на ${formatSubs(gain)} и +${hype >= 250 ? 2 : 1} популярности, либо небольшой слив</p>
           ${done ? `<span class="done-badge">ВЫПОЛНЕНО</span>` : `<button class="btn btn-gold" data-career="${id}">Сделать</button>`}
         </article>`;
       }).join("")}</div>
@@ -1737,7 +1778,7 @@
     $("#sideNav").innerHTML = navHtml();
     $("#main").innerHTML = mainHtml();
     $("#feedList").innerHTML = state.feed.slice(0, 12).map(feedCard).join("");
-    $("#mobileNav").innerHTML = [["home","Сцена"],["noms","Топ"],["catalog","500"],["battle","Баттл"],["feed","Лента"],["profile","Я"]]
+    $("#mobileNav").innerHTML = [["home","Сцена"],["noms","Топ"],["catalog","500"],["career","Карьера"],["studio","Студия"],["battle","Баттл"],["feed","Лента"],["profile","Я"]]
       .map(([id, label]) => `<button type="button" class="${state.view === id || (id === "noms" && state.view === "nom") ? "on" : ""}" data-view="${id}">${label}</button>`).join("");
 
     $$("[data-filter]").forEach((btn) => btn.onclick = () => { state.nomFilter = btn.dataset.filter; render(); });
@@ -1831,7 +1872,8 @@
       state.profile.gender = $("#editSelfGender")?.value === "f" ? "f" : "m";
       state.profile.squad = $("#editSelfSquad")?.value || state.profile.squad;
       state.career.subs = Math.max(1000, Number($("#editSelfSubs")?.value) || state.career.subs);
-      state.career.pop = Math.max(1, Math.min(100, Number($("#editSelfPop")?.value) || 55));
+        state.career.pop = clampPop($("#editSelfPop")?.value || 55);
+        state.career.popReady = true;
       state.hype = Math.max(0, Number($("#editSelfHype")?.value) || 0);
       state.profile.dirs = $$("[data-self-dir]").filter((box) => box.checked).map((box) => box.dataset.selfDir);
       if (state.profile.gender !== "f") state.profile.dirs = state.profile.dirs.filter((id) => id !== "queen");
@@ -1928,6 +1970,7 @@
     if (!(id === "song" && fail)) state.career.done = { ...(state.career.done || {}), [id]: true };
     state.career.actions += 1;
     shiftPlayerSubs(swing);
+    shiftPlayerPop(fail ? -1 : (act[4] >= 250 ? 2 : 1));
     state.hype += applyStyleBonus(fail ? Math.round(act[4] * 0.3) : act[4]);
     if (fail) state.hate += 6;
     pushFeed(`${currentPlayerPerson().name}: ${act[1]} — ${fail ? "аудитория просела" : "хайп вырос"}.`, fail ? "move" : "important");
@@ -2228,6 +2271,7 @@
     setEnergy((state.career.energy ?? 100) - energyCost);
     const fail = Math.random() < 0.25;
     shiftPlayerSubs(fail ? -Math.round(Math.abs(act.subs) * 0.4) : act.subs);
+    if (!fail && id !== "inside") shiftPlayerPop(1);
     state.hype += fail ? 20 : act.hype;
     pushFeed(`${currentPlayerPerson().name}: ${act.text}`, fail ? "move" : "important");
     clampStats();
@@ -2406,6 +2450,7 @@
       state.logicRev = 13;
     }
     if (state.onboarded) {
+      syncPlayerPop();
       ensureCustomSeasonEntries();
       ensurePlayerInNominations();
       refreshNominationRosters();
