@@ -141,7 +141,8 @@
     startSubs: 279000,
     duelSeries: { step: 0, max: 20, done: false, log: [] },
     campaignUsed: {},
-    logicRev: 12,
+    voteWeight: {},
+    logicRev: 13,
     customDuo: null,
     customTrack: null
   });
@@ -245,6 +246,7 @@
         battleWins: parsed.battleWins || {},
         duelScore: parsed.duelScore || {},
         campaignUsed: parsed.campaignUsed || {},
+        voteWeight: parsed.voteWeight || {},
         duelSeries: parsed.duelSeries || { step: 0, max: 20, done: false, log: [] },
         startSubs: parsed.startSubs || 279000
       });
@@ -473,11 +475,30 @@
 
   function votePower() {
     const subs = Math.max(10000, playerSubs());
-    let power = Math.round(24000 + Math.sqrt(subs) * 36 + (state.hype || 0) * 4);
-    if (state.profile.role === "judge") power = Math.round(power * 1.35);
-    if (state.profile.style === "drama") power += 8000;
-    if (state.profile.style === "hype") power += 5000;
-    return power;
+    let power = Math.round(3600 + Math.sqrt(subs) * 0.55 + Math.min(state.hype || 0, 8000) * 0.08);
+    if (state.profile.role === "judge") power = Math.round(power * 1.4);
+    if (state.profile.style === "drama") power += 280;
+    if (state.profile.style === "hype") power += 180;
+    return Math.min(9000, power);
+  }
+
+  function reapplyPlayerInfluence() {
+    state.voteWeight = {};
+    Object.entries(state.votes || {}).forEach(([nomId, nomineeId]) => {
+      const row = state.rankings[nomId]?.find((item) => item.id === nomineeId);
+      if (!row) return;
+      const power = votePower();
+      row.votes += power;
+      state.voteWeight[nomId] = power;
+      if (state.boosts?.[nomId]) row.votes += power * 2;
+    });
+    Object.keys(state.campaignUsed || {}).forEach((key) => {
+      const [kind, nomId, nomineeId] = key.split(":");
+      const row = state.rankings[nomId]?.find((item) => item.id === nomineeId);
+      if (!row) return;
+      if (kind === "pr") row.votes += Math.round(votePower() * 0.85);
+      if (kind === "leak") row.votes = Math.max(1000, row.votes - 16000);
+    });
   }
 
   function popularityVotesOf(subs, pop) {
@@ -678,13 +699,19 @@
       return;
     } else if (state.votes[nomId]) {
       const prev = state.rankings[nomId].find((n) => n.id === state.votes[nomId]);
-      if (prev) prev.votes = Math.max(0, prev.votes - votePower());
+      const spent = state.voteWeight?.[nomId] || votePower();
+      if (prev) prev.votes = Math.max(0, prev.votes - spent);
     }
 
     state.prevRanks[nomId] = rankIds(state.rankings[nomId]);
     const row = state.rankings[nomId].find((n) => n.id === nomineeId);
-    row.votes += votePower() * (boost ? 2 : 1);
-    if (!boost) state.votes[nomId] = nomineeId;
+    const power = votePower();
+    row.votes += power * (boost ? 2 : 1);
+    if (!boost) {
+      state.votes[nomId] = nomineeId;
+      if (!state.voteWeight) state.voteWeight = {};
+      state.voteWeight[nomId] = power;
+    }
 
     if (state.profile.style === "drama") state.hate += 3;
     state.hype += applyStyleBonus(boost ? 120 : 90);
@@ -2371,16 +2398,18 @@
       state.profile.personId = "";
       state.profile.nickname = "";
     }
-    if (state.logicRev !== 12) {
+    const rebalanceVotes = state.logicRev !== 13;
+    if (rebalanceVotes) {
       SLAY.NOMINATIONS.forEach((nom) => {
         state.rankings[nom.id] = nom.nominees.map((row) => ({ id: row.id, votes: row.votes }));
       });
-      state.logicRev = 12;
+      state.logicRev = 13;
     }
     if (state.onboarded) {
       ensureCustomSeasonEntries();
       ensurePlayerInNominations();
       refreshNominationRosters();
+      if (rebalanceVotes) reapplyPlayerInfluence();
     }
     startParticles();
     startFeed();
