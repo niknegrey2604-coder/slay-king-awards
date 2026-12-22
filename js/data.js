@@ -25,7 +25,6 @@ function P(id, name, nick, squad, photo, gender, vibe, quote) {
 }
 
 SLAY.PEOPLE = [
-  P("niknegrey", "NikNegrey", "niknegrey", "host", "avatars/niknegrey.png", "m", "Создатель SLAY KING. Кот в фуражке, который собрал весь этот зал.", "Конверты тёплые. Зал мой."),
   P("dangerlyoha", "Денжер Лёха", "DangerLyoha", "solo", "avatars/dangerlyoha.png", "m", "SLAY KING 2026. Тихий заход, громкий финал.", "Корона уже была в чате, я просто забрал её со сцены."),
   P("ragovsky", "Влад Раговский", "Ragovsky", "show", "avatars/ragovsky.jpg", "m", "Влоги, «Обыск» и трек «Кондиции», который крутили все.", "Если шоу живое, статуэтка сама найдётся."),
   P("satir", "Сатир", "Satyr", "show", "avatars/satir.jpg", "m", "Пародии, стендап и умение сломать даже чужой ПК.", "Если зал смеётся, значит я уже победил."),
@@ -120,7 +119,7 @@ SLAY.PEOPLE = [
   P("wang", "Ванг", "Wang", "show", "", "m", "Влоги, монтаж и свой движ.", "Кадр готов. Осталось забрать зал."),
 ];
 
-// unique by id, NikNegrey stays first
+// unique by id
 SLAY.PEOPLE = SLAY.PEOPLE.filter((p, i, arr) => arr.findIndex((x) => x.id === p.id) === i);
 SLAY.PLAYABLE_IDS = SLAY.PEOPLE.map((p) => p.id);
 
@@ -134,7 +133,7 @@ SLAY.SQUAD_ENTRIES = [
   { id: "sq-youtube", name: "YOUTUBE ГИГАНТЫ", captain: "a4", members: ["a4","kuplinov","brian","eeoneguy","edison","utopia","usachev","coffi"], votes: 151900 },
   { id: "sq-cs", name: "CS-СЦЕНА", captain: "strogo", members: ["strogo","shadowkek","sky","chopper","evelone"], votes: 128400 },
   { id: "sq-night", name: "НОЧНОЙ ДОЗОР", captain: "drake", members: ["drake","zubarev","mafanya","dread"], votes: 117400 },
-  { id: "sq-host", name: "ШТАБ NIKNEGREY", captain: "niknegrey", members: ["niknegrey","satir","buster"], votes: 121600 }
+  { id: "sq-host", name: "ШТАБ ПРЕМИИ", captain: "satir", members: ["satir","buster","ragovsky"], votes: 121600 }
 ];
 
 SLAY.DUOS = [
@@ -147,12 +146,12 @@ SLAY.DUOS = [
   { id: "duo-danger", a: "dangerlyoha", b: "sasavot", label: "Денжер Лёха × Сасавот", votes: 154300 },
   { id: "duo-irl", a: "steel", b: "anar", label: "Стил × Анар", votes: 137600 },
   { id: "duo-a4", a: "a4", b: "litvin", label: "Влад А4 × Литвин", votes: 134900 },
-  { id: "duo-host", a: "niknegrey", b: "satir", label: "NikNegrey × Сатир", votes: 143100 }
+  { id: "duo-host", a: "satir", b: "buster", label: "Сатир × Бустер", votes: 143100 }
 ];
 
 SLAY.MEMES = [
   { id: "meme-42", person: "opka", quote: "42, братуха", votes: 198000 },
-  { id: "meme-nik", person: "niknegrey", quote: "Конверты ещё тёплые", votes: 171200 },
+  { id: "meme-sas", person: "sasavot", quote: "Я просто поговорил", votes: 171200 },
   { id: "meme-buster", person: "buster", quote: "Полковник, на сцену", votes: 157600 },
   { id: "meme-exile", person: "exile", quote: "Хазяева приехали", votes: 149400 },
   { id: "meme-satir", person: "satir", quote: "Сатир сломал ПК — и это контент", votes: 164100 },
@@ -173,7 +172,7 @@ SLAY.TRACKS = [
   { id: "tr-exile", person: "exile", title: "YouTube-саундтрек сезона", votes: 133100 },
   { id: "tr-dilara", person: "dilara", title: "Altyn", votes: 128600 },
   { id: "tr-a4", person: "a4", title: "Челлендж-гимн", votes: 121900 },
-  { id: "tr-nik", person: "niknegrey", title: "Гимн SLAY KING", votes: 155700 }
+  { id: "tr-kreed", person: "kreed", title: "Сезон на повторе", votes: 155700 }
 ];
 
 function nom(id, title, group, blurb, ids, base) {
@@ -182,7 +181,7 @@ function nom(id, title, group, blurb, ids, base) {
 const V = [192400,186100,179800,171200,164500,158900,154200,149700,141300,136800];
 
 SLAY.NOMINATIONS = [
-  nom("king", "SLAY KING ГОДА", "main", "Главная статуэтка сезона.", ["dangerlyoha","sasavot","buster","evelone","bratishkin","exile","strogo","opka","niknegrey","deepins"], V),
+  nom("king", "SLAY KING ГОДА", "main", "Главная статуэтка сезона.", ["dangerlyoha","sasavot","buster","evelone","bratishkin","exile","strogo","opka","mazel","deepins"], V),
   nom("queen", "КОРОЛЕВА СТРИМА", "main", "SLAY QUEEN: корона, характер и чат.", ["morphe","gensyxa","tenderlybae","dilara","byowl","korya","akuliych","alina","yuuechka","gaechka"], V),
   { id: "squad", title: "ЛУЧШИЙ СКВАД ГОДА", group: "squad", type: "squad", blurb: "Банда, которая тащит весь сезон.", nominees: SLAY.SQUAD_ENTRIES.map((s) => ({ id: s.id, votes: s.votes })) },
   nom("break", "ПРОРЫВ / ОТКРЫТИЕ ГОДА", "main", "Кто ворвался так, что старый топ обернулся.", ["leva","anar","dangerlyoha","ragovsky","n3ko","drake","gorilla","ivanzolo","kuertov","t2x2"], V),
@@ -190,34 +189,34 @@ SLAY.NOMINATIONS = [
   nom("tilt", "ГЛАВНЫЙ ПО ТИЛЬТУ", "meme", "Самое эпичное сгорание сезона.", ["strogo","rostik","silver","kussia","buster","evelone","mafanya","stray","zubarev","dread"], V),
   nom("irl", "КОРОЛЬ IRL-КОНТЕНТА", "main", "Улица, город и эфир без паузы.", ["leva","anar","steel","zubarev","litvin","paradeevich","ravshan","gubinho","lixxx","exile"], V),
   { id: "duo", title: "ЛУЧШИЙ ДУЭТ / ХИМИЯ ГОДА", group: "squad", type: "duo", blurb: "Когда двое в кадре сильнее соло.", nominees: SLAY.DUOS.map((d) => ({ id: d.id, votes: d.votes })) },
-  nom("charisma", "ХАРИЗМА 100 УРОВНЯ", "main", "Даже в АФК чат пишет: вернись.", ["sasavot","dangerlyoha","buster","gensyxa","niknegrey","satir","exile","bratishkin","ragovsky","drake"], V),
+  nom("charisma", "ХАРИЗМА 100 УРОВНЯ", "main", "Даже в АФК чат пишет: вернись.", ["sasavot","dangerlyoha","buster","gensyxa","mazel","satir","exile","bratishkin","ragovsky","drake"], V),
   nom("flex", "ФЛЕКС И БЕЗУМНЫЙ БЮДЖЕТ", "meme", "Челленджи, тачки и ценники.", ["a4","litvin","exile","leva","buster","evelone","melstroy","paradeevich","zubarev","ragovsky"], V),
   nom("clips", "ЦАРЬ КЛИПОВ", "meme", "Один момент — и весь интернет орёт.", ["n3ko","opka","ivanzolo","kussia","satir","mafanya","t2x2","drake","buster","brian"], V),
-  nom("agent", "СЕКРЕТНЫЙ АГЕНТ", "meme", "Король инсайдов и сливов.", ["satir","niknegrey","mafanya","buster","evelone","kussia","ragovsky","exile","opka","frametamer"], V),
+  nom("agent", "СЕКРЕТНЫЙ АГЕНТ", "meme", "Король инсайдов и сливов.", ["satir","sasavot","mafanya","buster","evelone","kussia","ragovsky","exile","opka","frametamer"], V),
   nom("cyber", "КИБЕРКОТЛЕТА ВНЕ ИГР", "main", "Шоу-матчи и челленджи.", ["strogo","dangerlyoha","evelone","shadowkek","sky","chopper","rostik","buster","a4","recrent"], V),
   nom("sleep", "ЗОЛОТАЯ КНОПКА «ПОРА СПАТЬ»", "meme", "Мастер марафонов.", ["drake","deepins","zubarev","bratishkin","sasavot","dread","recrent","mafanya","strogo","kuplinov"], V),
   nom("ded", "ПОЧЁТНЫЙ ДЕД", "main", "Легенда олдскула.", ["bratishkin","jesus","kuplinov","eeoneguy","jove","maddyson","plus100500","silver","stray","wylsa"], V),
   { id: "meme", title: "ЛУЧШИЙ МЕМ ИЛИ ЦИТАТА ГОДА", group: "meme", type: "meme", blurb: "Фраза, которую чат повторял весь сезон.", nominees: SLAY.MEMES.map((m) => ({ id: m.id, votes: m.votes })) },
   { id: "track", title: "ТРЕК ГОДА", group: "show", type: "track", blurb: "Песня, которую орал весь чат.", nominees: SLAY.TRACKS.map((t) => ({ id: t.id, votes: t.votes })) },
-  nom("youtube", "ЮТУБЕР ГОДА", "main", "Кого смотрели не только на Twitch.", ["exile","a4","litvin","maslennikov","kuplinov","ragovsky","utopia","usachev","dangerlyoha","niknegrey"], V),
-  nom("chat", "ЛУЧШИЙ JUST CHATTING", "main", "Разговор, ради которого не закрывают вкладку.", ["sasavot","dangerlyoha","bratishkin","deepins","gensyxa","drake","mazel","koresh","niknegrey","t2x2"], V),
+  nom("youtube", "ЮТУБЕР ГОДА", "main", "Кого смотрели не только на Twitch.", ["exile","a4","litvin","maslennikov","kuplinov","ragovsky","utopia","usachev","dangerlyoha","sasavot"], V),
+  nom("chat", "ЛУЧШИЙ JUST CHATTING", "main", "Разговор, ради которого не закрывают вкладку.", ["sasavot","dangerlyoha","bratishkin","deepins","gensyxa","drake","mazel","koresh","kussia","t2x2"], V),
   nom("cs", "ЛУЧШИЙ CS-СТРИМЕР", "main", "Клатчи, FACEIT и шоу-матчи.", ["strogo","shadowkek","evelone","sky","chopper","buster","lixxx","recrent","dangerlyoha","deepins"], V),
-  nom("dota", "ЛУЧШИЙ ДОТА-СТРИМЕР", "main", "Фонтан, тильт и корона мида.", ["rostik","silver","stray","recrent","sasavot","dread","mazel","jesus","niknegrey","bratishkin"], V),
+  nom("dota", "ЛУЧШИЙ ДОТА-СТРИМЕР", "main", "Фонтан, тильт и корона мида.", ["rostik","silver","stray","recrent","sasavot","dread","mazel","jesus","alohadance","bratishkin"], V),
   nom("mc", "MINECRAFT-СТРИМЕР ГОДА", "main", "Сервера, хардкор и детский прайм.", ["opka","edison","helix","guac","drake","kuplinov","brian","t2x2","n3ko","recrent"], V),
-  nom("collab", "КОЛЛАБ ГОДА", "squad", "Совместный эфир, который разнёс сезон.", ["ravshan","exile","frametamer","ragovsky","satir","opka","mellsher","buster","koresh","niknegrey"], V),
-  nom("style", "СТИЛЬ ГОДА", "meme", "Образ, который копировал весь чат.", ["gensyxa","morphe","dilara","alina","byowl","ivanzolo","paradeevich","niknegrey","anar","korya"], V),
-  nom("fail", "ЗАВОЗ / ФЕЙЛ ГОДА", "meme", "Момент, после которого чат не мог успокоиться.", ["satir","lixxx","buster","mafanya","opka","ivanzolo","ragovsky","zubarev","melstroy","niknegrey"], V),
-  nom("audience", "АУДИТОРИЯ ГОДА", "main", "Чей чат был отдельной силой.", ["opka","deepins","a4","bratishkin","dangerlyoha","kuplinov","edison","buster","sasavot","niknegrey"], V),
-  nom("host", "ЛУЧШИЙ ВЕДУЩИЙ", "show", "Кто держал сцену, а не только микрофон.", ["niknegrey","satir","buster","ragovsky","exile","evelone","mazel","jesus","brian","koresh"], V),
-  nom("minecraftshow", "ШОУ ГОДА", "show", "Формат, который хотелось смотреть целиком.", ["ragovsky","exile","a4","evelone","niknegrey","satir","leva","buster","frametamer","litvin"], V),
+  nom("collab", "КОЛЛАБ ГОДА", "squad", "Совместный эфир, который разнёс сезон.", ["ravshan","exile","frametamer","ragovsky","satir","opka","mellsher","buster","koresh","sasavot"], V),
+  nom("style", "СТИЛЬ ГОДА", "meme", "Образ, который копировал весь чат.", ["gensyxa","morphe","dilara","alina","byowl","ivanzolo","paradeevich","sasavot","anar","korya"], V),
+  nom("fail", "ЗАВОЗ / ФЕЙЛ ГОДА", "meme", "Момент, после которого чат не мог успокоиться.", ["satir","lixxx","buster","mafanya","opka","ivanzolo","ragovsky","zubarev","melstroy","sasavot"], V),
+  nom("audience", "АУДИТОРИЯ ГОДА", "main", "Чей чат был отдельной силой.", ["opka","deepins","a4","bratishkin","dangerlyoha","kuplinov","edison","buster","sasavot","gensyxa"], V),
+  nom("host", "ЛУЧШИЙ ВЕДУЩИЙ", "show", "Кто держал сцену, а не только микрофон.", ["sasavot","satir","buster","ragovsky","exile","evelone","mazel","jesus","brian","koresh"], V),
+  nom("minecraftshow", "ШОУ ГОДА", "show", "Формат, который хотелось смотреть целиком.", ["ragovsky","exile","a4","evelone","sasavot","satir","leva","buster","frametamer","litvin"], V),
   nom("letsplay", "ЛЕТСПЛЕЙ ГОДА", "main", "Игра, комментарий и марафон, который не закрывают.", ["kuplinov","helix","coffi","marmok","fixeye","edison","yulik","dread","jesus","t2x2"], V),
-  nom("review", "ОБЗОР / НАУЧПОП ГОДА", "show", "Ролик, после которого хочется досмотреть до титров.", ["utopia","wylsa","oblomoff","badcomedian","stas","thebrain","nix","justns","chuck","niknegrey"], V),
-  nom("donat", "КОРОЛЬ ДОНАТОВ", "main", "Кто собрал самый громкий донат-движ сезона.", ["buster","zubarev","opka","deepins","bratishkin","sasavot","drake","mafanya","evelone","niknegrey"], V),
-  nom("drama", "ГЛАВНАЯ ДРАМА / БИФ", "meme", "Ссора, после которой чат не спал до утра.", ["satir","mafanya","buster","kussia","melstroy","ragovsky","evelone","exile","niknegrey","lixxx"], V),
-  nom("tiktokopen", "ОТКРЫТИЕ TIKTOK", "main", "Кто выстрелил из коротких роликов в большой сезон.", ["n3ko","ivanzolo","dilara","t2x2","anar","kuertov","gorilla","niknegrey","brian","leva"], V),
-  nom("loyal", "САМЫЙ ВЕРНЫЙ СКВАДУ", "squad", "Кто не сливал своих даже в самый громкий хайп.", ["koresh","evelone","frametamer","opka","gensyxa","exile","buster","paradeevich","niknegrey","strogo"], V),
-  nom("nerves", "ЖЕЛЕЗНЫЕ НЕРВЫ", "main", "Анти-тильт: холодная голова, когда чат уже орёт.", ["strogo","sky","chopper","sasavot","deepins","recrent","shadowkek","niknegrey","jesus","bratishkin"], V),
-  nom("podcast", "КОРОЛЬ ПОДКАСТОВ", "show", "Разговор, который дослушивают до конца.", ["satir","usachev","wylsa","jesus","khovansky","maddyson","niknegrey","ragovsky","utopia","badcomedian"], V)
+  nom("review", "ОБЗОР / НАУЧПОП ГОДА", "show", "Ролик, после которого хочется досмотреть до титров.", ["utopia","wylsa","oblomoff","badcomedian","stas","thebrain","nix","justns","chuck","sasavot"], V),
+  nom("donat", "КОРОЛЬ ДОНАТОВ", "main", "Кто собрал самый громкий донат-движ сезона.", ["buster","zubarev","opka","deepins","bratishkin","sasavot","drake","mafanya","evelone","melstroy"], V),
+  nom("drama", "ГЛАВНАЯ ДРАМА / БИФ", "meme", "Ссора, после которой чат не спал до утра.", ["satir","mafanya","buster","kussia","melstroy","ragovsky","evelone","exile","sasavot","lixxx"], V),
+  nom("tiktokopen", "ОТКРЫТИЕ TIKTOK", "main", "Кто выстрелил из коротких роликов в большой сезон.", ["n3ko","ivanzolo","dilara","t2x2","anar","kuertov","gorilla","sasavot","brian","leva"], V),
+  nom("loyal", "САМЫЙ ВЕРНЫЙ СКВАДУ", "squad", "Кто не сливал своих даже в самый громкий хайп.", ["koresh","evelone","frametamer","opka","gensyxa","exile","buster","paradeevich","sasavot","strogo"], V),
+  nom("nerves", "ЖЕЛЕЗНЫЕ НЕРВЫ", "main", "Анти-тильт: холодная голова, когда чат уже орёт.", ["strogo","sky","chopper","sasavot","deepins","recrent","shadowkek","donk","jesus","bratishkin"], V),
+  nom("podcast", "КОРОЛЬ ПОДКАСТОВ", "show", "Разговор, который дослушивают до конца.", ["satir","usachev","wylsa","jesus","khovansky","maddyson","sasavot","ragovsky","utopia","badcomedian"], V)
 ];
 
 SLAY.ACHIEVEMENTS = [
@@ -277,7 +276,7 @@ SLAY.DUEL_SITUATIONS = [
 
 SLAY.FEED_IDLE = [
   "Инсайд: за кулисами поспорили, кто заберёт SLAY KING.",
-  "NikNegrey проверяет конверты. Один уже слишком тёплый.",
+  "За кулисами проверяют конверты. Один уже слишком тёплый.",
   "Денжер Лёха делает вид, что ему всё равно. Ему не всё равно.",
   "Раговский и Сатир закрылись в гримёрке. Оттуда слишком смешно.",
   "Хазяева требуют отдельный вход на красную дорожку.",

@@ -26,7 +26,6 @@
     satir: "сатир satyr шабельников",
     dangerlyoha: "денжер лёха леха dangerlyoha danger",
     ragovsky: "раговский роговский ragovsky влад",
-    niknegrey: "ник негрей niknegrey nik negrey",
     opka: "пятёрка пятерка 5opka",
     buster: "бустер buster",
     evelone: "эвелон evelone",
@@ -89,14 +88,16 @@
     playPage: 1,
     seasonSeed: "",
     soundOn: true,
-    career: { subs: 120000, actions: 0, energy: 100, done: {} },
+    career: { subs: 120000, pop: 55, actions: 0, energy: 100, done: {} },
     bracket: null,
     fameSaved: false,
     profile: {
       kind: "real",
-      personId: "niknegrey",
-      nickname: "NikNegrey",
-      squad: "host",
+      personId: "",
+      nickname: "",
+      squad: "solo",
+      gender: "m",
+      dirs: ["chat", "show"],
       style: "hype",
       role: "nominee",
       avatar: ""
@@ -138,7 +139,9 @@
     startSubs: 279000,
     duelSeries: { step: 0, max: 20, done: false, log: [] },
     campaignUsed: {},
-    logicRev: 8
+    logicRev: 9,
+    customDuo: null,
+    customTrack: null
   });
 
   let state = load();
@@ -164,7 +167,7 @@
       if (!person.round) person.tier = SLAY.tierOf(index + 1);
     });
     SLAY.PEOPLE = SLAY.CATALOG;
-    SLAY.PLAYABLE_IDS = ["niknegrey", ...SLAY.CATALOG.filter((p) => p.id !== "niknegrey").map((p) => p.id)];
+    SLAY.PLAYABLE_IDS = SLAY.CATALOG.map((p) => p.id);
   }
 
   function syncCatalog(s) {
@@ -244,7 +247,7 @@
     });
     if (!s.feed.length) {
       s.feed = [
-        { t: nowTime(), text: "Эфир SLAY KING открыт. NikNegrey уже на сцене, конверты запечатаны." },
+        { t: nowTime(), text: "Эфир SLAY KING открыт. Конверты запечатаны." },
         { t: nowTime(), text: `Чат ждёт твой вердикт. ${NOM_COUNT} номинаций, один сезон.` }
       ];
     }
@@ -325,7 +328,8 @@
       return { title: sq.name, sub: `Капитан: ${cap?.name || "—"}`, photoHtml: imgPerson(cap, "rank-photo"), people: sq.members.map(person).filter(Boolean) };
     }
     if (nom.type === "duo") {
-      const d = duoById[nomineeId];
+      const d = duoById[nomineeId] || state.customDuo;
+      if (!d) return { title: nomineeId, sub: "Дуэт сезона", photoHtml: "", people: [] };
       const a = person(d.a);
       const b = person(d.b);
       return { title: d.label, sub: "Дуэт сезона", photoHtml: `<div class="duo-photos">${imgPerson(a)}${imgPerson(b)}</div>`, people: [a, b].filter(Boolean) };
@@ -352,14 +356,15 @@
         nick: state.profile.nickname || "Новичок",
         squad: state.profile.squad,
         photo: state.profile.avatar || "",
-        gender: "m",
+        gender: state.profile.gender || "m",
         subs: state.career.subs || 120000,
-        tags: tagsForPlayer({ squad: state.profile.squad }),
+        pop: state.career.pop || 55,
+        tags: tagsForPlayer({ squad: state.profile.squad, tags: state.profile.dirs }),
         vibe: "Свой персонаж в сезоне SLAY KING.",
         quote: "Я пришёл не смотреть. Я пришёл забирать."
       };
     }
-    return person(state.profile.personId) || person("niknegrey");
+    return person(state.profile.personId) || SLAY.CATALOG[0];
   }
 
   function playerPhoto() {
@@ -450,12 +455,37 @@
     return power;
   }
 
-  function popularityVotesOf(subs) {
+  function popularityVotesOf(subs, pop) {
     const value = Math.max(10000, Number(subs) || 200000);
-    return Math.round(22000 + Math.log10(value) * 18000 + Math.sqrt(value) * 14);
+    const heat = Math.max(1, Math.min(100, Number(pop) || 50));
+    return Math.round(36000 + heat * 1500 + Math.log10(value) * 3800);
   }
 
+  function playerPop() {
+    if (state.profile.kind === "custom") return state.career.pop || 55;
+    return SLAY.popularityOf(currentPlayerPerson());
+  }
+
+  const DIRECTIONS = [
+    ["chat", "Стримы и чат"],
+    ["youtube", "YouTube"],
+    ["music", "Музыка"],
+    ["cs", "CS"],
+    ["dota", "Дота"],
+    ["mc", "Minecraft"],
+    ["irl", "IRL"],
+    ["clips", "Клипы"],
+    ["show", "Шоу"],
+    ["review", "Обзоры"],
+    ["queen", "Королева стрима"]
+  ];
+
   function tagsForPlayer(personNow) {
+    if (state.profile.kind === "custom" && (state.profile.dirs || []).length) {
+      const dirs = [...state.profile.dirs];
+      if ((state.profile.gender || "m") !== "f") return dirs.filter((tag) => tag !== "queen");
+      return dirs;
+    }
     if (personNow?.tags?.length) return personNow.tags;
     const bySquad = {
       queens: ["queen", "style"],
@@ -482,8 +512,22 @@
       const list = state.rankings[nom.id];
       if (!list?.length) return;
       const nomTags = SLAY.NOM_TAGS[nom.id] || [];
-      const relevant = !nomTags.length || tags.some((tag) => nomTags.includes(tag)) || (nom.id === "king" && mySubs >= 900000);
-      if (!relevant) return;
+      const queenBlocked = nom.id === "queen" && (me.gender || state.profile.gender) !== "f";
+      const relevant = !queenBlocked && (!nomTags.length || tags.some((tag) => nomTags.includes(tag)) || (nom.id === "king" && playerPop() >= 70));
+      if (!relevant) {
+        const row = list.find((item) => item.id === myId);
+        if (!row) return;
+        const replacement = SLAY.CATALOG
+          .filter((candidate) => !list.some((item) => item.id === candidate.id))
+          .filter((candidate) => !nomTags.length || (candidate.tags || []).some((tag) => nomTags.includes(tag)))
+          .filter((candidate) => nom.id !== "queen" || candidate.gender === "f")
+          .sort((a, b) => SLAY.popularityOf(b) - SLAY.popularityOf(a))[0];
+        if (replacement) {
+          row.id = replacement.id;
+          row.votes = Math.round(popularityVotesOf(replacement.subs, SLAY.popularityOf(replacement)) * 0.72);
+        }
+        return;
+      }
       let row = list.find((item) => item.id === myId);
       if (!row) {
         const weakest = [...list].sort((a, b) => a.votes - b.votes)[0];
@@ -493,7 +537,7 @@
         weakest.id = myId;
         row = weakest;
       }
-      const target = popularityVotesOf(mySubs) + Math.round((state.hype || 0) * 2.4);
+      const target = popularityVotesOf(mySubs, playerPop()) + Math.round((state.hype || 0) * 2.4);
       if (row.votes < target) row.votes = target;
     });
   }
@@ -513,28 +557,52 @@
       const outsider = SLAY.CATALOG
         .filter((candidate) => !taken.has(candidate.id))
         .filter((candidate) => !nomTags.length || (candidate.tags || []).some((tag) => nomTags.includes(tag)))
-        .sort((a, b) => (b.subs || 0) - (a.subs || 0))[0];
+        .filter((candidate) => nom.id !== "queen" || candidate.gender === "f")
+        .sort((a, b) => SLAY.popularityOf(b) - SLAY.popularityOf(a))[0];
       const crushed = last.votes / total < 0.045;
-      const outclassed = outsider && (outsider.subs || 0) > (lastPerson?.subs || 0) * 1.6;
-      if (outsider && (crushed || outclassed) && (outsider.rank || 999) < (lastPerson?.rank || 999)) {
+      const outclassed = outsider && SLAY.popularityOf(outsider) > SLAY.popularityOf(lastPerson) + 8;
+      if (outsider && (crushed || outclassed)) {
         const leaving = lastPerson?.name || last.id;
         last.id = outsider.id;
-        last.votes = Math.round(popularityVotesOf(outsider.subs) * 0.72);
+        last.votes = Math.round(popularityVotesOf(outsider.subs, SLAY.popularityOf(outsider)) * 0.72);
         if (Math.random() > 0.72) pushFeed(`${outsider.name} зашёл в «${nom.title}» вместо ${leaving}.`, "move");
       }
     });
   }
 
-  function randomizeGuestNik() {
-    if (state.profile.kind === "real" && state.profile.personId === "niknegrey") return;
-    const subs = 45000 + Math.floor(Math.random() * 2650000);
-    const hype = 350 + Math.floor(Math.random() * 9200);
-    state.nikGuest = { subs, hype };
-    state.liveSubs.niknegrey = subs;
-    state.bloggerEdits.niknegrey = { ...(state.bloggerEdits.niknegrey || {}), subs };
-    const nik = allPeople().find((item) => item.id === "niknegrey");
-    if (nik) nik.subs = subs;
-    rerankCatalog();
+  function randomizeGuestNik() {}
+
+  function ensureCustomSeasonEntries() {
+    if (!state.onboarded) return;
+    if (state.profile.kind === "custom") {
+      const me = currentPlayerPerson();
+      if (!state.customDuo) {
+        const partner = [...SLAY.CATALOG]
+          .filter((p) => SLAY.popularityOf(p) >= 74)
+          .sort(() => Math.random() - 0.5)[0];
+        if (partner) {
+          state.customDuo = { id: "duo-custom", a: "custom", b: partner.id, label: `${me.name} × ${partner.name}`, votes: 128000 };
+        }
+      } else {
+        state.customDuo.label = `${me.name} × ${person(state.customDuo.b)?.name || "партнёр"}`;
+      }
+      if (state.customDuo && !SLAY.DUOS.some((d) => d.id === "duo-custom")) SLAY.DUOS.push(state.customDuo);
+      const duoNom = SLAY.NOMINATIONS.find((nom) => nom.id === "duo");
+      if (duoNom && state.customDuo && !duoNom.nominees.some((row) => row.id === "duo-custom")) {
+        const weakest = [...(state.rankings.duo || duoNom.nominees)].sort((a, b) => a.votes - b.votes)[0];
+        if (weakest) weakest.id = "duo-custom";
+        duoNom.nominees.push({ id: "duo-custom", votes: state.customDuo.votes });
+      }
+    }
+    if (state.customTrack) {
+      if (!SLAY.TRACKS.some((track) => track.id === "tr-custom")) SLAY.TRACKS.push(state.customTrack);
+      const trackNom = SLAY.NOMINATIONS.find((nom) => nom.id === "track");
+      if (trackNom && state.rankings.track && !state.rankings.track.some((row) => row.id === "tr-custom")) {
+        const weakest = [...state.rankings.track].sort((a, b) => a.votes - b.votes)[0];
+        if (weakest) weakest.id = "tr-custom";
+      }
+    }
+    refreshMaps();
   }
 
   function setEnergy(value) {
@@ -575,21 +643,6 @@
     const row = state.rankings[nomId].find((n) => n.id === nomineeId);
     row.votes += votePower() * (boost ? 2 : 1);
     if (!boost) state.votes[nomId] = nomineeId;
-
-    const mySquad = state.profile.squad;
-    const squads = relatedSquadIds(nom, nomineeId);
-    if (squads.includes(mySquad)) {
-      state.loyalty += 6;
-      state.loyalVotes += 1;
-      state.hype += applyStyleBonus(180);
-      pushFeed(`${squadMeta(mySquad).name} кивают: ты сегодня свой.`);
-      if (state.loyalVotes >= 5) unlock("squad-loyal");
-    } else {
-      state.loyalty -= 7;
-      state.hate += state.profile.style === "kind" ? 3 : 7;
-      pushFeed(`${squadMeta(mySquad).name} в ярости: ты не проголосовал за своих в «${nom.title}».`);
-      unlock("traitor");
-    }
 
     if (state.profile.style === "drama") state.hate += 3;
     state.hype += applyStyleBonus(boost ? 120 : 90);
@@ -947,9 +1000,9 @@
     const chosen = state.profile.kind === "real" ? person(state.profile.personId) : null;
     root.innerHTML = `<div class="onboard-card">
       <img class="site-logo" src="avatars/logo.jpg" alt="SLAY KING">
-      <div class="brand-kicker">NikNegrey представляет</div>
+      <div class="brand-kicker">SLAY KING представляет</div>
       <h1>SLAY KING<br>AWARDS & SIMULATOR</h1>
-      <p class="lead">Премия сезона, закулисье и твой вердикт. Выбери звезду или создай себя. NikNegrey стоит первым — за него тоже можно играть.</p>
+      <p class="lead">Премия сезона, закулисье и твой вердикт. Выбери звезду или создай себя и зайди в зал своим персонажем.</p>
       <div class="steps">
         <div class="step-pill ${step === 1 ? "on" : ""}">1. Кто ты</div>
         <div class="step-pill ${step === 2 ? "on" : ""}">2. Роль</div>
@@ -957,23 +1010,22 @@
       </div>
       ${step === 1 ? `
         <div class="choice-grid">
-          <button class="choice ${state.profile.kind === "real" ? "on" : ""}" data-kind="real"><strong>Играть за звезду</strong><span class="muted">Поиск, весь хайповый состав и NikNegrey.</span></button>
-          <button class="choice ${state.profile.kind === "custom" ? "on" : ""}" data-kind="custom"><strong>Создать своего</strong><span class="muted">Ник, сквад, фото и свой вайб.</span></button>
+          <button class="choice ${state.profile.kind === "real" ? "on" : ""}" data-kind="real"><strong>Играть за звезду</strong><span class="muted">Поиск по всему хайповому составу.</span></button>
+          <button class="choice ${state.profile.kind === "custom" ? "on" : ""}" data-kind="custom"><strong>Создать своего</strong><span class="muted">Ник, пол, направления, подписчики и популярность.</span></button>
         </div>
         ${state.profile.kind === "real" ? `
           <div class="search-row">
             <input id="starSearch" value="${esc(state.search || "")}" placeholder="Найти участника: Сатир, Лёха, Раговский...">
             <button class="btn btn-gold search-btn" id="starSearchBtn" type="button" aria-label="Поиск">🔍</button>
           </div>
-          <p class="small muted">Найдено: ${playable.length}. NikNegrey стоит первым. Выбери звезду и нажми «Продолжить».</p>
+          <p class="small muted">Найдено: ${playable.length}. Выбери звезду и нажми «Продолжить».</p>
           <div class="actions"><button class="btn btn-magenta" id="openRoundBlogger" type="button">+ Создать своего блогера (на этот раунд)</button></div>
           ${(state.roundBloggers || []).length ? `<p class="small muted">Свои на этот раунд: ${state.roundBloggers.map((b) => esc(b.name)).join(", ")}</p>` : ""}
-          ${state.profile.personId === "niknegrey" ? `<label>Подписчики NikNegrey<input id="nikSubs" type="range" min="10000" max="20000000" step="10000" value="${state.startSubs || 279000}"><span class="small muted">${formatSubs(state.startSubs || 279000)}</span></label>` : ""}
           <div class="people-grid">${playShown.map((p) => `
             <button class="person-pick specular ${state.profile.personId === p.id ? "on" : ""} frame-${p.tier || "RISING"}" data-person="${p.id}">
               ${imgPerson(p)}
               <strong>${esc(p.name)}</strong>
-              <span class="small muted">#${p.rank || "—"} · ${esc(squadMeta(p.squad).name)}</span>
+              <span class="small muted">#${p.rank || "—"} · поп. ${SLAY.popularityOf(p)} · ${esc(squadMeta(p.squad).name)}</span>
               <span class="tier tier-${p.tier || "RISING"}">${p.tier || "RISING"}</span>
             </button>`).join("")}</div>
           <div class="pager">
@@ -983,10 +1035,14 @@
           </div>
         ` : `
           <div class="form-row">
-            <label>Никнейм<input id="nickInput" maxlength="24" value="${state.profile.nickname === "NikNegrey" || state.profile.nickname === "Бустер" ? "" : state.profile.nickname}" placeholder="Например, KingOfChat"></label>
+            <label>Никнейм<input id="nickInput" maxlength="24" value="${state.profile.nickname === "Бустер" ? "" : state.profile.nickname}" placeholder="Например, KingOfChat"></label>
+            <label>Пол<select id="genderInput"><option value="m" ${state.profile.gender !== "f" ? "selected" : ""}>Мужской</option><option value="f" ${state.profile.gender === "f" ? "selected" : ""}>Женский</option></select></label>
             <label>Сквад<select id="squadInput">${Object.values(SLAY.SQUADS).map((s) => `<option value="${s.id}" ${state.profile.squad === s.id ? "selected" : ""}>${s.name}</option>`).join("")}</select></label>
-            <label>Популярность и подписчики<input id="customSubs" type="range" min="5000" max="15000000" step="5000" value="${state.career.subs || 120000}"><span class="small muted">${formatSubs(state.career.subs || 120000)}</span></label>
+            <label>Подписчики<input id="customSubs" type="number" min="1000" max="50000000" step="1000" value="${state.career.subs || 120000}"></label>
+            <label>Текущая популярность<input id="customPop" type="range" min="1" max="100" value="${state.career.pop || 55}"><span class="small muted">${state.career.pop || 55} / 100</span></label>
           </div>
+          <p class="small muted">Направления решают, в какие номинации ты попадёшь.</p>
+          <div class="dir-grid">${DIRECTIONS.filter(([id]) => id !== "queen" || state.profile.gender === "f").map(([id, label]) => `<label><input type="checkbox" data-dir="${id}" ${(state.profile.dirs || []).includes(id) ? "checked" : ""}> ${label}</label>`).join("")}</div>
           <div class="actions"><label class="btn btn-ghost">Загрузить своё фото<input id="customPhoto" type="file" accept="image/*" hidden></label></div>
           ${state.profile.avatar ? `<img src="${state.profile.avatar}" alt="аватар" style="width:96px;height:96px;border-radius:18px;margin-top:12px;object-fit:cover">` : ""}
         `}
@@ -1012,8 +1068,8 @@
       if (state.profile.kind === "custom") {
         state.profile.personId = "custom";
         if (["NikNegrey", "Бустер"].includes(state.profile.nickname)) state.profile.nickname = "";
-      } else if (state.profile.personId === "custom") {
-        state.profile.personId = "niknegrey";
+      } else if (state.profile.personId === "custom" || !state.profile.personId) {
+        state.profile.personId = SLAY.CATALOG[0]?.id || "";
       }
       render();
     });
@@ -1057,7 +1113,17 @@
     const nikSubs = $("#nikSubs");
     if (nikSubs) nikSubs.oninput = () => { state.startSubs = Number(nikSubs.value) || 279000; };
     const customSubs = $("#customSubs");
-    if (customSubs) customSubs.oninput = () => { state.career.subs = Number(customSubs.value) || 120000; state.startSubs = state.career.subs; };
+    if (customSubs) customSubs.oninput = () => { state.career.subs = Math.max(1000, Number(customSubs.value) || 120000); state.startSubs = state.career.subs; };
+    const genderInput = $("#genderInput");
+    if (genderInput) genderInput.onchange = () => { state.profile.gender = genderInput.value; if (state.profile.gender !== "f") state.profile.dirs = (state.profile.dirs || []).filter((id) => id !== "queen"); render(); };
+    const customPop = $("#customPop");
+    if (customPop) customPop.oninput = () => { state.career.pop = Number(customPop.value) || 55; };
+    $$("[data-dir]").forEach((box) => box.onchange = () => {
+      const id = box.dataset.dir;
+      const dirs = new Set(state.profile.dirs || []);
+      if (box.checked) dirs.add(id); else dirs.delete(id);
+      state.profile.dirs = [...dirs];
+    });
     const prev = $("#prevStep");
     if (prev) prev.onclick = () => { state.onboardStep = step - 1; render(); };
     $("#nextStep").onclick = () => {
@@ -1078,24 +1144,17 @@
         const p = person(state.profile.personId);
         state.profile.nickname = p.name;
         state.profile.squad = p.squad;
-        if (p.id === "niknegrey") {
-          const subs = Math.max(10000, Number(state.startSubs) || p.subs || 279000);
-          state.liveSubs.niknegrey = subs;
-          state.bloggerEdits.niknegrey = { ...(state.bloggerEdits.niknegrey || {}), subs };
-          syncCatalog(state);
-        }
       } else {
-        state.career.subs = Math.max(5000, Number(state.career.subs) || 120000);
+        state.career.subs = Math.max(1000, Number(state.career.subs) || 120000);
+        state.career.pop = Math.max(1, Math.min(100, Number(state.career.pop) || 55));
+        state.profile.gender = state.profile.gender === "f" ? "f" : "m";
       }
       state.onboarded = true;
       state.view = "home";
-      randomizeGuestNik();
+      ensureCustomSeasonEntries();
       ensurePlayerInNominations();
       refreshNominationRosters();
       pushFeed(`${state.profile.nickname} вошёл в зал как ${state.profile.role === "judge" ? "главный судья" : "номинант"}.`);
-      if (state.nikGuest && !(state.profile.kind === "real" && state.profile.personId === "niknegrey")) {
-        pushFeed(`NikNegrey сегодня не в игре: ${Number(state.nikGuest.subs).toLocaleString("ru-RU")} подписчиков и хайп ${state.nikGuest.hype}.`, "move");
-      }
       save();
       render();
     };
@@ -1127,8 +1186,9 @@
         <div class="live-pill"><i></i><b>LIVE</b><span id="liveCount">Обновление через ${state.liveLeft || 10}с</span></div></div>
       </div>
       <div class="stats">
-        <div class="stat"><span>Подписчики</span><b>${Number(playerSubs()).toLocaleString("ru-RU")}</b><span class="small ${delta < 0 ? "trend-down" : "trend-up"}">${delta > 0 ? "+" : ""}${Number(delta).toLocaleString("ru-RU")}</span></div>
+        <div class="stat"><span>Подписчики</span><b>${Number(playerSubs()).toLocaleString("ru-RU")}</b><span class="delta ${delta < 0 ? "trend-down" : "trend-up"}">${delta > 0 ? "+" : ""}${Number(delta).toLocaleString("ru-RU")}</span></div>
         <div class="stat"><span>Место</span><b>#${playerRank()} / ${SLAY.CATALOG.length}</b></div>
+        <div class="stat"><span>Популярность</span><b>${playerPop()} / 100</b></div>
         <div class="stat"><span>Хайп</span><b>${state.hype}</b></div>
         <div class="stat"><span>Энергия</span><b>${Math.round(state.career.energy ?? 100)}%</b><div class="bar"><i style="width:${state.career.energy ?? 100}%"></i></div></div>
         <div class="stat"><span>Голоса</span><b>${votedCount()} / ${NOM_COUNT}</b><div class="bar"><i style="width:${(votedCount() / NOM_COUNT) * 100}%"></i></div></div>
@@ -1156,7 +1216,7 @@
     return `<section class="glass hero">
         <span class="live">В ЭФИРЕ</span>
         <h2>Сезон открыт. Конверты ещё тёплые.</h2>
-        <p class="lead">Сид сезона: ${esc(state.seasonSeed)}. Рейтинг живой: каждые 10 секунд меняются проценты и очки. Каталог — 500 авторов СНГ. Ведущий вечера — NikNegrey.</p>
+        <p class="lead">Сид сезона: ${esc(state.seasonSeed)}. Рейтинг живой: каждые 10 секунд меняются проценты и очки. Каталог — 500 авторов СНГ. В номинациях решает текущая популярность, не только подписчики.</p>
         <div class="actions">
           <button class="btn btn-gold" data-view="noms">К номинациям</button>
           <button class="btn btn-cyan" data-view="catalog">Каталог 500</button>
@@ -1351,7 +1411,7 @@
       return `${p.name} ${p.nick} ${squadMeta(p.squad).name} ${p.platform || ""} ${p.genre || ""} ${SEARCH_ALIASES[p.id] || ""}`.toLowerCase().includes(q);
     });
     if (state.catalogSort === "subs") list = [...list].sort((a, b) => (b.subs || 0) - (a.subs || 0));
-    if (state.catalogSort === "pop") list = [...list].sort((a, b) => (a.rank || 999) - (b.rank || 999));
+    if (state.catalogSort === "pop") list = [...list].sort((a, b) => SLAY.popularityOf(b) - SLAY.popularityOf(a));
     if (state.catalogSort === "random") {
       const rand = SLAY.mulberry32(SLAY.hashSeed(`${state.seasonSeed}-catalog`));
       list = [...list].sort(() => rand() - 0.5);
@@ -1386,7 +1446,7 @@
         <article class="glass catalog-card specular frame-${p.tier || "RISING"}">
           ${imgPerson(p)}
           <strong>${esc(p.name)}</strong>
-          <div class="small muted">#${p.rank || "фон"} · ${formatSubs(p.subs || 0)} · ${esc(p.platform || "сцена")}</div>
+          <div class="small muted">#${p.rank || "фон"} · ${formatSubs(p.subs || 0)} · поп. ${SLAY.popularityOf(p)} · ${esc(p.platform || "сцена")}</div>
           <div class="small muted">${esc(squadMeta(p.squad).name)}${p.npc ? " · фон" : ""} · ${esc(p.genre || "")}</div>
           <span class="tier tier-${p.tier || "RISING"}">${p.tier || "NPC"}</span>
           <label class="btn btn-ghost" style="margin-top:8px;display:inline-block">Своё фото<input type="file" accept="image/*" hidden data-replace="${p.id}"></label>
@@ -1411,7 +1471,8 @@
       ["haters", "Ответить хейтерам в Telegram", 5, 7000, 90],
       ["showmatch", "Организовать шоу-матч", 20, 22000, 280],
       ["interview", "Пойти на интервью", 10, 11000, 150],
-      ["charity", "Устроить благотворительный сбор", 10, 15000, 200]
+      ["charity", "Устроить благотворительный сбор", 10, 15000, 200],
+      ["song", "Выпустить песню", 18, 17000, 260]
     ];
   }
 
@@ -1435,7 +1496,7 @@
     const energy = state.career.energy ?? 100;
     return `<section class="glass panel">
       <h2>Карьера: Road to #1</h2>
-      <p class="lead">Энергия персонажа тратится на каждый ход. Все 10 действий доступны один раз за сезон и могут как поднять, так и уронить аудиторию.</p>
+      <p class="lead">Энергия персонажа тратится на каждый ход. Действия доступны один раз за сезон. Выпусти песню — и свой трек попадёт в номинацию «Трек года».</p>
       <div class="stats">
         <div class="stat"><span>Место</span><b>#${rank} / ${SLAY.CATALOG.length}</b></div>
         <div class="stat"><span>Подписчики</span><b>${Number(subs).toLocaleString("ru-RU")}</b></div>
@@ -1528,6 +1589,16 @@
         <button class="btn btn-ghost" id="resetSoft">Новый персонаж</button>
         <button class="btn btn-cyan" id="copySeason">Скопировать карточку сезона</button>
       </div>
+      ${state.profile.kind === "custom" ? `<div class="form-row" style="margin-top:14px">
+        <label>Никнейм<input id="editSelfName" maxlength="24" value="${esc(state.profile.nickname)}"></label>
+        <label>Пол<select id="editSelfGender"><option value="m" ${state.profile.gender !== "f" ? "selected" : ""}>Мужской</option><option value="f" ${state.profile.gender === "f" ? "selected" : ""}>Женский</option></select></label>
+        <label>Сквад<select id="editSelfSquad">${Object.values(SLAY.SQUADS).map((s) => `<option value="${s.id}" ${state.profile.squad === s.id ? "selected" : ""}>${s.name}</option>`).join("")}</select></label>
+        <label>Подписчики<input id="editSelfSubs" type="number" min="1000" value="${state.career.subs || 0}"></label>
+        <label>Популярность<input id="editSelfPop" type="number" min="1" max="100" value="${state.career.pop || 55}"></label>
+        <label>Хайп<input id="editSelfHype" type="number" min="0" value="${state.hype || 0}"></label>
+      </div>
+      <div class="dir-grid">${DIRECTIONS.filter(([id]) => id !== "queen" || state.profile.gender === "f").map(([id, label]) => `<label><input type="checkbox" data-self-dir="${id}" ${(state.profile.dirs || []).includes(id) ? "checked" : ""}> ${label}</label>`).join("")}</div>
+      <div class="actions"><button class="btn btn-gold" id="saveSelf">Сохранить персонажа</button></div>` : `<p class="small muted">Популярность сейчас: ${playerPop()} / 100. Подписчики: ${Number(playerSubs()).toLocaleString("ru-RU")}.</p>`}
       <h3 style="margin-top:18px">Фоновые персонажи</h3>
       <p class="small muted">Их нельзя выбрать как себя, но они живут в каталоге и ленте.</p>
       <div class="form-row">
@@ -1653,6 +1724,23 @@
     if (profilePhoto) bindPhotoInput(profilePhoto, (data) => { state.profile.avatar = data; });
     const resetSoft = $("#resetSoft");
     if (resetSoft) resetSoft.onclick = () => resetGame(true);
+    const saveSelf = $("#saveSelf");
+    if (saveSelf) saveSelf.onclick = () => {
+      state.profile.nickname = ($("#editSelfName")?.value || state.profile.nickname).trim() || state.profile.nickname;
+      state.profile.gender = $("#editSelfGender")?.value === "f" ? "f" : "m";
+      state.profile.squad = $("#editSelfSquad")?.value || state.profile.squad;
+      state.career.subs = Math.max(1000, Number($("#editSelfSubs")?.value) || state.career.subs);
+      state.career.pop = Math.max(1, Math.min(100, Number($("#editSelfPop")?.value) || 55));
+      state.hype = Math.max(0, Number($("#editSelfHype")?.value) || 0);
+      state.profile.dirs = $$("[data-self-dir]").filter((box) => box.checked).map((box) => box.dataset.selfDir);
+      if (state.profile.gender !== "f") state.profile.dirs = state.profile.dirs.filter((id) => id !== "queen");
+      if (state.customDuo) state.customDuo.label = `${state.profile.nickname} × ${person(state.customDuo.b)?.name || "партнёр"}`;
+      ensureCustomSeasonEntries();
+      ensurePlayerInNominations();
+      toast("Персонаж обновлён");
+      save();
+      render();
+    };
     const npcPhoto = $("#npcPhoto");
     if (npcPhoto) bindPhotoInput(npcPhoto, (data) => { pendingNpcPhoto = data; });
     const addNpc = $("#addNpc");
@@ -1736,12 +1824,22 @@
     const fail = Math.random() < 0.28;
     const swing = fail ? -Math.round(act[3] * (0.15 + Math.random() * 0.25)) : Math.round(act[3] * (0.7 + Math.random() * 0.6));
     setEnergy((state.career.energy ?? 100) - act[2] + (fail ? 0 : 4));
-    state.career.done = { ...(state.career.done || {}), [id]: true };
+    if (!(id === "song" && fail)) state.career.done = { ...(state.career.done || {}), [id]: true };
     state.career.actions += 1;
     shiftPlayerSubs(swing);
     state.hype += applyStyleBonus(fail ? Math.round(act[4] * 0.3) : act[4]);
     if (fail) state.hate += 6;
     pushFeed(`${currentPlayerPerson().name}: ${act[1]} — ${fail ? "аудитория просела" : "хайп вырос"}.`, fail ? "move" : "important");
+    if (id === "song" && fail) toast("Песня не вышла. Можно попробовать ещё раз.");
+    if (id === "song" && !fail) {
+      const title = `${currentPlayerPerson().name} — Ночной трек`;
+      state.customTrack = { id: "tr-custom", person: playerId(), title, votes: 132000 };
+      if (!state.profile.dirs) state.profile.dirs = [];
+      if (!state.profile.dirs.includes("music")) state.profile.dirs.push("music");
+      ensureCustomSeasonEntries();
+      pushFeed(`${title} вышел и попал в номинацию «Трек года».`, "important");
+      toast("Песня вышла. Теперь можно бороться за трек года.", true);
+    }
     if (state.career.actions >= 5) unlock("energy-hero");
     clampStats();
     playTone("click");
@@ -2188,14 +2286,20 @@
 
   window.addEventListener("DOMContentLoaded", () => {
     setEnergy(Math.min(state.career.energy ?? 100, state.social.energy ?? 100));
-    if (state.logicRev !== 8) {
+    if (state.profile.personId === "niknegrey" || state.profile.nickname === "NikNegrey") {
+      state.onboarded = false;
+      state.profile.kind = "custom";
+      state.profile.personId = "custom";
+      state.profile.nickname = "";
+    }
+    if (state.logicRev !== 9) {
       SLAY.NOMINATIONS.forEach((nom) => {
         state.rankings[nom.id] = nom.nominees.map((row) => ({ id: row.id, votes: row.votes }));
       });
-      state.logicRev = 8;
+      state.logicRev = 9;
     }
     if (state.onboarded) {
-      randomizeGuestNik();
+      ensureCustomSeasonEntries();
       ensurePlayerInNominations();
       refreshNominationRosters();
     }

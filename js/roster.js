@@ -99,7 +99,25 @@ const REAL_META = {
   thebrain: { subs: 300000, platform: "YouTube", genre: "Научпоп", tags: ["review"] },
   chuck: { subs: 293000, platform: "YouTube", genre: "Обзоры", tags: ["review"] },
   wang: { subs: 286000, platform: "YouTube", genre: "Влоги", tags: ["show"] },
-  niknegrey: { subs: 279000, platform: "YouTube", genre: "Шоу", tags: ["host", "king", "charisma", "agent", "youtube", "show"] }
+};
+
+const POP_NOW = {
+  a4: 61, kuplinov: 68, edison: 64, eeoneguy: 52, litvin: 74, maslennikov: 71, plus100500: 58, marmok: 55, jove: 49,
+  exile: 90, brian: 66, wylsa: 63, fixeye: 57, gerand: 54, coffi: 60, helix: 59, buster: 96, evelone: 93, deepins: 88,
+  bratishkin: 86, zubarev: 84, opka: 92, jesus: 62, utopia: 67, usachev: 65, badcomedian: 70, stas: 64, winderton: 58,
+  pozzi: 61, yulik: 50, ivanzolo: 73, n3ko: 81, satir: 85, gubinho: 72, kussia: 83, gensyxa: 87, tenderlybae: 80,
+  dilara: 78, morphe: 82, mafanya: 84, strogo: 79, frametamer: 77, koresh: 86, paradeevich: 80, drake: 76,
+  sasavot: 89, dangerlyoha: 91, steel: 74, leva: 75, anar: 78, kuertov: 73, t2x2: 77, buzova: 69, kreed: 72,
+  timati: 60, milokhin: 70, karna: 74, instasamka: 76, klavakoka: 71, lololoshka: 66, kompot: 63, mamix: 68
+};
+
+SLAY.popularityOf = function popularityOf(person) {
+  if (!person) return 40;
+  if (Number.isFinite(Number(person.pop))) return Math.max(1, Math.min(100, Math.round(Number(person.pop))));
+  if (POP_NOW[person.id]) return POP_NOW[person.id];
+  const subs = Math.max(10000, person.subs || 100000);
+  const legacy = subs >= 8000000 ? 54 : subs >= 3000000 ? 62 : 48;
+  return Math.max(18, Math.min(88, legacy + ((person.rank || 200) < 80 ? 8 : 0)));
 };
 
 const EXTRA_REAL = [
@@ -322,7 +340,8 @@ SLAY.generateFullRoster = function generateFullRoster() {
     .map((person, index) => ({
       ...person,
       rank: index + 1,
-      tier: tierOf(index + 1)
+      tier: tierOf(index + 1),
+      pop: SLAY.popularityOf({ ...person, rank: index + 1 })
     }));
 
   for (let i = 1; i < roster.length; i += 1) {
@@ -336,7 +355,7 @@ SLAY.hashSeed = hashSeed;
 SLAY.tierOf = tierOf;
 SLAY.CATALOG = SLAY.generateFullRoster();
 SLAY.PEOPLE = SLAY.CATALOG;
-SLAY.PLAYABLE_IDS = ["niknegrey", ...SLAY.CATALOG.filter((p) => p.id !== "niknegrey").map((p) => p.id)];
+  SLAY.PLAYABLE_IDS = SLAY.CATALOG.map((p) => p.id);
 
 SLAY.NOM_TAGS = {
   king: ["king", "charisma", "chat"],
@@ -392,7 +411,8 @@ SLAY.rebuildCatalog = function rebuildCatalog(edits = {}, extras = []) {
   }
   SLAY.CATALOG = roster;
   SLAY.PEOPLE = roster;
-  SLAY.PLAYABLE_IDS = ["niknegrey", ...roster.filter((p) => p.id !== "niknegrey").map((p) => p.id)];
+  SLAY.PLAYABLE_IDS = roster.map((p) => p.id);
+  roster.forEach((person) => { person.pop = person.pop || SLAY.popularityOf(person); });
   return roster;
 };
 
@@ -418,25 +438,25 @@ SLAY.applySeason = function applySeason(seed) {
     const nom = { ...base, nominees: base.nominees.map((row) => ({ ...row })) };
     if (nom.type === "person") {
       const tags = SLAY.NOM_TAGS[nom.id] || [];
-      const scored = catalog.map((person) => {
+      const scored = catalog.filter((person) => nom.id !== "queen" || person.gender === "f").map((person) => {
         const tagHit = tags.length && (person.tags || []).some((tag) => tags.includes(tag));
         const baseHit = base.nominees.some((row) => row.id === person.id);
-        const score = tags.length
-          ? (tagHit ? (person.subs || 0) * 2 + 4000000 : (person.subs || 0) * 0.08) + (baseHit ? 250000 : 0)
-          : (person.subs || 0) + (baseHit ? 180000 : 0);
-        return { id: person.id, score, rank: person.rank || 999 };
+        const pop = SLAY.popularityOf(person);
+        const reach = Math.log10(Math.max(10000, person.subs || 10000)) * 8;
+        const score = (pop * 12 + reach) * (tags.length ? (tagHit ? 1.35 : 0.42) : 1) + (baseHit ? 18 : 0);
+        return { id: person.id, score, rank: person.rank || 999, pop };
       }).sort((a, b) => b.score - a.score);
       const leaders = scored.slice(0, 8).map((row) => row.id);
       const taken = new Set(leaders);
-      const darkPool = scored.filter((row) => row.rank >= 45 && row.rank <= 160 && !taken.has(row.id)).map((row) => row.id);
+      const darkPool = scored.filter((row) => row.pop >= 55 && row.rank >= 20 && !taken.has(row.id)).map((row) => row.id);
       const horses = pickUnique(rand, darkPool, 2, taken);
       let ids = [...leaders, ...horses];
       if (ids.length < 10) ids = ids.concat(pickUnique(rand, scored.map((row) => row.id), 10 - ids.length, new Set(ids)));
       ids = ids.slice(0, 10);
       nom.nominees = ids.map((id) => {
         const person = catalog.find((item) => item.id === id);
-        const subs = Math.max(10000, person?.subs || 200000);
-        const votes = Math.round((22000 + Math.log10(subs) * 18000 + Math.sqrt(subs) * 14) * (0.9 + rand() * 0.16));
+        const pop = SLAY.popularityOf(person);
+        const votes = Math.round((48000 + pop * 1450 + Math.log10(Math.max(10000, person?.subs || 10000)) * 4200) * (0.9 + rand() * 0.16));
         return { id, votes: horses.includes(id) ? Math.round(votes * 0.38) : votes };
       });
     } else {

@@ -230,10 +230,12 @@ input:focus, select:focus { border-color: var(--cyan); }
 .hud-user { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .hud-user img { width: 48px; height: 48px; border-radius: 14px; object-fit: cover; }
 .hud-user b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.stat { background: rgba(7, 7, 9, 0.28); border-radius: 14px; padding: 8px 10px; }
-.stat span { display: block; color: var(--muted); font-size: 11px; }
-.stat b { font-size: 15px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 8px; }
+.stat { background: rgba(7, 7, 9, 0.28); border-radius: 14px; padding: 8px 10px; min-width: 0; overflow: hidden; }
+.stat span { display: block; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.stat b, .stat .delta { display: block; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.dir-grid { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.dir-grid label { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; font-size: 12px; }
 .stat .bar, .progress { height: 6px; background: rgba(255,255,255,.08); border-radius: 99px; margin-top: 6px; overflow: hidden; }
 .stat .bar i, .progress i { display: block; height: 100%; background: linear-gradient(90deg, var(--magenta), var(--gold), var(--cyan)); transition: width .45s var(--spring); }
 
