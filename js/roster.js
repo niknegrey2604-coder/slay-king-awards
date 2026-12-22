@@ -418,26 +418,27 @@ SLAY.applySeason = function applySeason(seed) {
     const nom = { ...base, nominees: base.nominees.map((row) => ({ ...row })) };
     if (nom.type === "person") {
       const tags = SLAY.NOM_TAGS[nom.id] || [];
-      const baseIds = base.nominees.map((row) => row.id);
-      const thematic = catalog.filter((p) => (p.tags || []).some((tag) => tags.includes(tag))).map((p) => p.id);
-      const dark = catalog.filter((p) => p.rank >= 61).map((p) => p.id);
-      const taken = new Set();
-      const keep = pickUnique(rand, baseIds, 5, taken);
-      keep.forEach((id) => taken.add(id));
-      const extra = pickUnique(rand, thematic.length ? thematic : baseIds, 3, taken);
-      extra.forEach((id) => taken.add(id));
-      const horses = pickUnique(rand, dark, 2, taken);
-      horses.forEach((id) => taken.add(id));
-      let ids = [...keep, ...extra, ...horses];
-      if (ids.length < 10) ids = ids.concat(pickUnique(rand, catalog.map((p) => p.id), 10 - ids.length, taken));
+      const scored = catalog.map((person) => {
+        const tagHit = tags.length && (person.tags || []).some((tag) => tags.includes(tag));
+        const baseHit = base.nominees.some((row) => row.id === person.id);
+        const score = tags.length
+          ? (tagHit ? (person.subs || 0) * 2 + 4000000 : (person.subs || 0) * 0.08) + (baseHit ? 250000 : 0)
+          : (person.subs || 0) + (baseHit ? 180000 : 0);
+        return { id: person.id, score, rank: person.rank || 999 };
+      }).sort((a, b) => b.score - a.score);
+      const leaders = scored.slice(0, 8).map((row) => row.id);
+      const taken = new Set(leaders);
+      const darkPool = scored.filter((row) => row.rank >= 45 && row.rank <= 160 && !taken.has(row.id)).map((row) => row.id);
+      const horses = pickUnique(rand, darkPool, 2, taken);
+      let ids = [...leaders, ...horses];
+      if (ids.length < 10) ids = ids.concat(pickUnique(rand, scored.map((row) => row.id), 10 - ids.length, new Set(ids)));
       ids = ids.slice(0, 10);
-      const votes = ids.map(() => Math.round(118000 + rand() * 92000));
-      votes.sort((a, b) => b - a);
-      for (let i = votes.length - 1; i > 0; i -= 1) {
-        const j = Math.floor(rand() * (i + 1));
-        [ids[i], ids[j]] = [ids[j], ids[i]];
-      }
-      nom.nominees = ids.map((id, i) => ({ id, votes: votes[i] + Math.round(rand() * 4000) }));
+      nom.nominees = ids.map((id) => {
+        const person = catalog.find((item) => item.id === id);
+        const subs = Math.max(10000, person?.subs || 200000);
+        const votes = Math.round((22000 + Math.log10(subs) * 18000 + Math.sqrt(subs) * 14) * (0.9 + rand() * 0.16));
+        return { id, votes: horses.includes(id) ? Math.round(votes * 0.38) : votes };
+      });
     } else {
       const votes = nom.nominees.map((row) => Math.round(row.votes * (0.72 + rand() * 0.55)));
       nom.nominees = nom.nominees.map((row, i) => ({ ...row, votes: votes[i] }));

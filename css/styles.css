@@ -103,6 +103,8 @@ img { display: block; max-width: 100%; }
   padding: 28px 16px 40px;
 }
 .onboard-card { width: min(1120px, 100%); padding: 28px; }
+.site-logo { width: 88px; height: 88px; object-fit: cover; border-radius: 22px; display: block; margin-bottom: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.hud-logo { width: 42px !important; height: 42px !important; border-radius: 12px !important; }
 .brand-kicker {
   letter-spacing: 0.28em;
   text-transform: uppercase;

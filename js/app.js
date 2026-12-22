@@ -137,7 +137,8 @@
     nomSearch: "",
     startSubs: 279000,
     duelSeries: { step: 0, max: 20, done: false, log: [] },
-    campaignUsed: {}
+    campaignUsed: {},
+    logicRev: 8
   });
 
   let state = load();
@@ -152,6 +153,7 @@
   }
 
   function person(id) {
+    if (id === "custom" && state?.profile?.kind === "custom") return currentPlayerPerson();
     return allPeople().find((p) => p.id === id);
   }
 
@@ -247,12 +249,15 @@
       ];
     }
     s.feed = (s.feed || []).map((item, index) => ({
+      ...item,
       id: item.id || `legacy-${index}-${item.t || "feed"}`,
-      likes: item.likes || 0,
-      dislikes: item.dislikes || 0,
+      likes: item.likes > 0 ? item.likes : 24 + ((index * 37) % 220),
+      dislikes: item.dislikes || (index % 7),
       comments: item.comments || [],
       kind: item.kind || "all",
-      ...item
+      likedByMe: !!item.likedByMe,
+      dislikedByMe: !!item.dislikedByMe,
+      dissReplied: !!item.dissReplied
     }));
     return s;
   }
@@ -299,6 +304,7 @@
     if (state.customPhotos[p.id]) return state.customPhotos[p.id];
     if (p.id === "custom" && state.profile.avatar) return state.profile.avatar;
     if (p.photo) return p.photo;
+    if (p.id) return `avatars/${p.id}.jpg`;
     return svgAvatar(p.name, p.squad, p.tier);
   }
 
@@ -309,7 +315,7 @@
   function imgPerson(p, cls = "") {
     const src = photoOfPerson(p);
     const fb = fallbackOfPerson(p);
-    return `<img class="${cls}" src="${src}" alt="${p?.name || "участник"}" data-fallback="${fb}" onerror="this.onerror=null;this.src=this.dataset.fallback">`;
+    return `<img class="${cls}" src="${src}" alt="${p?.name || "участник"}" data-fallback="${fb}" data-png="${p?.id ? `avatars/${p.id}.png` : ""}" onerror="if(this.dataset.png && this.src.indexOf('.png')===-1){this.src=this.dataset.png;return;} this.onerror=null;this.src=this.dataset.fallback">`;
   }
 
   function nomineeView(nom, nomineeId) {
@@ -347,6 +353,8 @@
         squad: state.profile.squad,
         photo: state.profile.avatar || "",
         gender: "m",
+        subs: state.career.subs || 120000,
+        tags: tagsForPlayer({ squad: state.profile.squad }),
         vibe: "Свой персонаж в сезоне SLAY KING.",
         quote: "Я пришёл не смотреть. Я пришёл забирать."
       };
@@ -396,9 +404,12 @@
       t: nowTime(),
       text,
       kind,
-      likes: 0,
-      dislikes: 0,
-      comments: []
+      likes: 18 + Math.floor(Math.random() * 240),
+      dislikes: Math.floor(Math.random() * 18),
+      comments: [],
+      likedByMe: false,
+      dislikedByMe: false,
+      dissReplied: false
     });
     state.feed = state.feed.slice(0, 40);
   }
@@ -415,7 +426,8 @@
     state.hate = Math.max(0, Math.min(100, Math.round(state.hate)));
     state.loyalty = Math.max(0, Math.min(100, Math.round(state.loyalty)));
     state.karma = Math.max(0, Math.min(100, Math.round(state.karma)));
-    state.social.energy = Math.max(0, Math.min(100, Math.round(state.social.energy)));
+    state.career.energy = Math.max(0, Math.min(100, Math.round(state.career.energy ?? state.social.energy ?? 100)));
+    state.social.energy = state.career.energy;
     if (state.hype >= 10000) unlock("hype10k");
   }
 
@@ -430,10 +442,106 @@
   }
 
   function votePower() {
-    let power = 22000;
-    if (state.profile.role === "judge") power = 34000;
-    if (state.profile.style === "drama") power += 4000;
+    const subs = Math.max(10000, playerSubs());
+    let power = Math.round(24000 + Math.sqrt(subs) * 36 + (state.hype || 0) * 4);
+    if (state.profile.role === "judge") power = Math.round(power * 1.35);
+    if (state.profile.style === "drama") power += 8000;
+    if (state.profile.style === "hype") power += 5000;
     return power;
+  }
+
+  function popularityVotesOf(subs) {
+    const value = Math.max(10000, Number(subs) || 200000);
+    return Math.round(22000 + Math.log10(value) * 18000 + Math.sqrt(value) * 14);
+  }
+
+  function tagsForPlayer(personNow) {
+    if (personNow?.tags?.length) return personNow.tags;
+    const bySquad = {
+      queens: ["queen", "style"],
+      cs: ["cs", "cyber"],
+      irl: ["irl", "show"],
+      youtube: ["youtube", "letsplay"],
+      music: ["music", "style"],
+      show: ["show", "host"],
+      freak: ["king", "clips"],
+      freakland: ["king", "clips", "mc"],
+      host: ["host", "king"]
+    };
+    return bySquad[personNow?.squad] || ["show", "chat"];
+  }
+
+  function ensurePlayerInNominations() {
+    if (!state.onboarded) return;
+    const me = currentPlayerPerson();
+    const myId = playerId();
+    const mySubs = playerSubs();
+    const tags = tagsForPlayer(me);
+    SLAY.NOMINATIONS.forEach((nom) => {
+      if (nom.type !== "person") return;
+      const list = state.rankings[nom.id];
+      if (!list?.length) return;
+      const nomTags = SLAY.NOM_TAGS[nom.id] || [];
+      const relevant = !nomTags.length || tags.some((tag) => nomTags.includes(tag)) || (nom.id === "king" && mySubs >= 900000);
+      if (!relevant) return;
+      let row = list.find((item) => item.id === myId);
+      if (!row) {
+        const weakest = [...list].sort((a, b) => a.votes - b.votes)[0];
+        const weak = person(weakest.id);
+        if (weak?.id === myId) return;
+        if (mySubs < (weak?.subs || 0) * 0.85 && mySubs < 700000) return;
+        weakest.id = myId;
+        row = weakest;
+      }
+      const target = popularityVotesOf(mySubs) + Math.round((state.hype || 0) * 2.4);
+      if (row.votes < target) row.votes = target;
+    });
+  }
+
+  function refreshNominationRosters() {
+    SLAY.NOMINATIONS.forEach((nom) => {
+      if (nom.type !== "person") return;
+      const list = state.rankings[nom.id];
+      if (!list || list.length < 2) return;
+      const ranked = [...list].sort((a, b) => b.votes - a.votes);
+      const last = ranked[ranked.length - 1];
+      if (last.id === playerId()) return;
+      const total = list.reduce((sum, row) => sum + row.votes, 0) || 1;
+      const lastPerson = person(last.id);
+      const taken = new Set(list.map((row) => row.id));
+      const nomTags = SLAY.NOM_TAGS[nom.id] || [];
+      const outsider = SLAY.CATALOG
+        .filter((candidate) => !taken.has(candidate.id))
+        .filter((candidate) => !nomTags.length || (candidate.tags || []).some((tag) => nomTags.includes(tag)))
+        .sort((a, b) => (b.subs || 0) - (a.subs || 0))[0];
+      const crushed = last.votes / total < 0.045;
+      const outclassed = outsider && (outsider.subs || 0) > (lastPerson?.subs || 0) * 1.6;
+      if (outsider && (crushed || outclassed) && (outsider.rank || 999) < (lastPerson?.rank || 999)) {
+        const leaving = lastPerson?.name || last.id;
+        last.id = outsider.id;
+        last.votes = Math.round(popularityVotesOf(outsider.subs) * 0.72);
+        if (Math.random() > 0.72) pushFeed(`${outsider.name} зашёл в «${nom.title}» вместо ${leaving}.`, "move");
+      }
+    });
+  }
+
+  function randomizeGuestNik() {
+    if (state.profile.kind === "real" && state.profile.personId === "niknegrey") return;
+    const subs = 45000 + Math.floor(Math.random() * 2650000);
+    const hype = 350 + Math.floor(Math.random() * 9200);
+    state.nikGuest = { subs, hype };
+    state.liveSubs.niknegrey = subs;
+    state.bloggerEdits.niknegrey = { ...(state.bloggerEdits.niknegrey || {}), subs };
+    const nik = allPeople().find((item) => item.id === "niknegrey");
+    if (nik) nik.subs = subs;
+    rerankCatalog();
+  }
+
+  function setEnergy(value) {
+    const next = Math.max(0, Math.min(100, Math.round(value)));
+    state.career.energy = next;
+    state.social.energy = next;
+    return next;
   }
 
   function relatedSquadIds(nom, nomineeId) {
@@ -838,6 +946,7 @@
     const playShown = pageSlice(playable, state.playPage || 1);
     const chosen = state.profile.kind === "real" ? person(state.profile.personId) : null;
     root.innerHTML = `<div class="onboard-card">
+      <img class="site-logo" src="avatars/logo.jpg" alt="SLAY KING">
       <div class="brand-kicker">NikNegrey представляет</div>
       <h1>SLAY KING<br>AWARDS & SIMULATOR</h1>
       <p class="lead">Премия сезона, закулисье и твой вердикт. Выбери звезду или создай себя. NikNegrey стоит первым — за него тоже можно играть.</p>
@@ -980,7 +1089,13 @@
       }
       state.onboarded = true;
       state.view = "home";
+      randomizeGuestNik();
+      ensurePlayerInNominations();
+      refreshNominationRosters();
       pushFeed(`${state.profile.nickname} вошёл в зал как ${state.profile.role === "judge" ? "главный судья" : "номинант"}.`);
+      if (state.nikGuest && !(state.profile.kind === "real" && state.profile.personId === "niknegrey")) {
+        pushFeed(`NikNegrey сегодня не в игре: ${Number(state.nikGuest.subs).toLocaleString("ru-RU")} подписчиков и хайп ${state.nikGuest.hype}.`, "move");
+      }
       save();
       render();
     };
@@ -1006,15 +1121,16 @@
     const p = currentPlayerPerson();
     const delta = Number(state.subsDelta) || 0;
     return `<div class="hud-user">
+        <img class="hud-logo" src="avatars/logo.jpg" alt="SLAY KING">
         <img src="${playerPhoto()}" alt="${p.name}" data-fallback="${fallbackOfPerson(p)}" onerror="this.onerror=null;this.src=this.dataset.fallback">
         <div><b>${p.name}</b><span class="small muted">${state.profile.role === "judge" ? "Главный судья" : "Номинант"} · ${squadMeta(state.profile.squad).name}</span>
         <div class="live-pill"><i></i><b>LIVE</b><span id="liveCount">Обновление через ${state.liveLeft || 10}с</span></div></div>
       </div>
       <div class="stats">
-        <div class="stat"><span>Подписчики</span><b>${formatSubs(playerSubs())}</b><span class="small ${delta < 0 ? "trend-down" : "trend-up"}">${delta >= 0 ? "+" : ""}${formatSubs(delta)}</span></div>
+        <div class="stat"><span>Подписчики</span><b>${Number(playerSubs()).toLocaleString("ru-RU")}</b><span class="small ${delta < 0 ? "trend-down" : "trend-up"}">${delta > 0 ? "+" : ""}${Number(delta).toLocaleString("ru-RU")}</span></div>
         <div class="stat"><span>Место</span><b>#${playerRank()} / ${SLAY.CATALOG.length}</b></div>
         <div class="stat"><span>Хайп</span><b>${state.hype}</b></div>
-        <div class="stat"><span>Энергия</span><b>${state.career.energy ?? 100}%</b><div class="bar"><i style="width:${state.career.energy ?? 100}%"></i></div></div>
+        <div class="stat"><span>Энергия</span><b>${Math.round(state.career.energy ?? 100)}%</b><div class="bar"><i style="width:${state.career.energy ?? 100}%"></i></div></div>
         <div class="stat"><span>Голоса</span><b>${votedCount()} / ${NOM_COUNT}</b><div class="bar"><i style="width:${(votedCount() / NOM_COUNT) * 100}%"></i></div></div>
       </div>
       <div class="actions" style="margin:0">
@@ -1163,12 +1279,13 @@
     const open = state.feedOpen === (f.id || String(i));
     return `<div class="feed-item ${open ? "open" : ""}" data-feed="${f.id || i}">
       <time>${f.t}</time>${esc(f.text)}
-      ${open ? `<div class="actions" style="margin-top:8px">
-        <button class="btn btn-ghost" data-react="like" data-feed-id="${f.id || i}">Лайк ${f.likes || 0}</button>
-        <button class="btn btn-ghost" data-react="dislike" data-feed-id="${f.id || i}">Дизлайк ${f.dislikes || 0}</button>
+      <div class="actions" style="margin-top:8px">
+        <button class="btn btn-ghost" data-react="like" data-feed-id="${f.id || i}">${f.likedByMe ? "Лайк стоит" : "Лайк"} ${f.likes || 0}</button>
+        <button class="btn btn-ghost" data-react="dislike" data-feed-id="${f.id || i}">${f.dislikedByMe ? "Дизлайк стоит" : "Дизлайк"} ${f.dislikes || 0}</button>
         <button class="btn btn-cyan" data-react="comment" data-feed-id="${f.id || i}">Комментарий</button>
-        <button class="btn btn-magenta" data-react="diss" data-feed-id="${f.id || i}">Ответить на дисс</button>
-      </div>${(f.comments || []).map((c) => `<div class="small muted">${esc(c)}</div>`).join("")}` : `<div class="small muted">Нажми, чтобы раскрыть</div>`}
+        <button class="btn btn-magenta" data-react="diss" data-feed-id="${f.id || i}">${f.dissReplied ? "Дисс закрыт" : "Ответить на дисс"}</button>
+      </div>
+      ${open ? (f.comments || []).map((c) => `<div class="small muted">${esc(c)}</div>`).join("") : `<div class="small muted">Нажми, чтобы раскрыть комментарии</div>`}
     </div>`;
   }
 
@@ -1192,7 +1309,7 @@
         <div class="stat"><span>YouTube</span><b>${state.social.yt}</b></div>
         <div class="stat"><span>TikTok</span><b>${state.social.tt}</b></div>
         <div class="stat"><span>Telegram</span><b>${state.social.tg}</b></div>
-        <div class="stat"><span>Энергия</span><b>${state.social.energy}</b><div class="bar"><i style="width:${state.social.energy}%"></i></div></div>
+        <div class="stat"><span>Энергия</span><b>${Math.round(state.career.energy ?? state.social.energy)}%</b><div class="bar"><i style="width:${state.career.energy ?? state.social.energy}%"></i></div></div>
       </div>
       <div class="actions"><button class="btn btn-ghost" id="restBtn">Передохнуть +25 энергии</button></div>
       <div class="nom-grid" style="margin-top:14px">${SLAY.TASKS.map((t) => `
@@ -1208,8 +1325,8 @@
   function doTask(id) {
     const t = SLAY.TASKS.find((x) => x.id === id);
     if (!t) return;
-    if (state.social.energy < t.energy) return toast("Мало энергии. Передохни.");
-    state.social.energy -= t.energy;
+    if ((state.career.energy ?? 100) < t.energy) return toast("Мало энергии. Передохни.");
+    setEnergy((state.career.energy ?? 100) - t.energy);
     state.social.yt += t.yt;
     state.social.tt += t.tt;
     state.social.tg += t.tg;
@@ -1321,7 +1438,7 @@
       <p class="lead">Энергия персонажа тратится на каждый ход. Все 10 действий доступны один раз за сезон и могут как поднять, так и уронить аудиторию.</p>
       <div class="stats">
         <div class="stat"><span>Место</span><b>#${rank} / ${SLAY.CATALOG.length}</b></div>
-        <div class="stat"><span>Подписчики</span><b>${formatSubs(subs)}</b></div>
+        <div class="stat"><span>Подписчики</span><b>${Number(subs).toLocaleString("ru-RU")}</b></div>
         <div class="stat"><span>Энергия</span><b>${energy}%</b></div>
         <div class="stat"><span>Хайп</span><b>${state.hype}</b></div>
       </div>
@@ -1498,7 +1615,7 @@
     const homeCer = $("#homeCeremony");
     if (homeCer) homeCer.onclick = () => startCeremony(false);
     const rest = $("#restBtn");
-    if (rest) rest.onclick = () => { state.social.energy = Math.min(100, state.social.energy + 25); save(); render(); };
+    if (rest) rest.onclick = () => { state.career.energy = Math.min(100, (state.career.energy ?? 100) + 25); state.social.energy = state.career.energy; save(); render(); };
     const admin = $("#toggleAdmin");
     if (admin) admin.onclick = () => { state.admin = !state.admin; save(); render(); };
     const catalogSearch = $("#catalogSearch");
@@ -1573,11 +1690,11 @@
     if ((state.career.energy ?? 100) < energyCost) return toast("Мало энергии персонажа");
     const cost = kind === "pr" ? 350 : 280;
     if (state.hype < cost) return toast("Не хватает хайпа на эту кампанию.");
-    state.career.energy -= energyCost;
+    setEnergy((state.career.energy ?? 100) - energyCost);
     state.campaignUsed[usedKey] = true;
     state.hype -= cost;
     if (kind === "pr") {
-      row.votes += 18000;
+      row.votes += Math.round(votePower() * 0.85);
       state.hype += 40;
       pushFeed(`Пиар-кампания подняла ${nomineeView(nom, nomineeId).title} в «${nom.title}».`);
     } else {
@@ -1618,7 +1735,7 @@
     if ((state.career.energy ?? 100) < act[2]) return toast("Мало энергии персонажа");
     const fail = Math.random() < 0.28;
     const swing = fail ? -Math.round(act[3] * (0.15 + Math.random() * 0.25)) : Math.round(act[3] * (0.7 + Math.random() * 0.6));
-    state.career.energy = Math.max(0, (state.career.energy ?? 100) - act[2]);
+    setEnergy((state.career.energy ?? 100) - act[2] + (fail ? 0 : 4));
     state.career.done = { ...(state.career.done || {}), [id]: true };
     state.career.actions += 1;
     shiftPlayerSubs(swing);
@@ -1703,21 +1820,29 @@
     if (!state.onboarded || !$("#ceremony") || !$("#ceremony").classList.contains("hidden")) return;
     const beforeRank = playerRank();
     const beforeSubs = playerSubs();
+    refreshNominationRosters();
+    ensurePlayerInNominations();
     SLAY.NOMINATIONS.forEach((nom) => {
       const list = state.rankings[nom.id];
       if (!list) return;
       state.prevRanks[nom.id] = rankIds(list);
       list.forEach((row) => {
-        const dir = entropy() > 0.47 ? 1 : -1;
-        const delta = Math.round((900 + entropy() * 16000) * dir);
-        row.votes = Math.max(1500, row.votes + delta);
+        const who = person(row.id);
+        const pull = Math.round(Math.sqrt(who?.subs || 120000) * 0.22);
+        const noise = Math.round((entropy() - 0.5) * 2800);
+        row.votes = Math.max(1500, row.votes + pull + noise);
+        if (row.id === playerId()) row.votes += Math.round((state.hype || 0) * 1.5 + Math.sqrt(Math.max(10000, playerSubs())) * 2.4);
       });
     });
-    SLAY.CATALOG.forEach((person) => {
-      const dir = entropy() > 0.5 ? 1 : -1;
-      const delta = Math.round((400 + entropy() * 9000) * dir);
-      person.subs = Math.max(1000, (person.subs || 0) + delta);
-      state.liveSubs[person.id] = person.subs;
+    SLAY.CATALOG.forEach((creator) => {
+      const swing = (entropy() - 0.5) * 0.012;
+      const delta = Math.round((creator.subs || 0) * swing) || (entropy() > 0.5 ? 1 : -1) * Math.round(800 + entropy() * 4200);
+      creator.subs = Math.max(1000, (creator.subs || 0) + delta);
+      state.liveSubs[creator.id] = creator.subs;
+    });
+    state.feed.forEach((item) => {
+      item.likes = (item.likes || 0) + 1 + Math.floor(entropy() * 18);
+      if (entropy() > 0.72) item.dislikes = (item.dislikes || 0) + 1;
     });
     if (state.profile.kind === "custom") {
       const dir = entropy() > 0.48 ? 1 : -1;
@@ -1752,6 +1877,22 @@
     liveClock = setInterval(() => {
       if (!state.onboarded) return;
       state.liveLeft = Math.max(0, (state.liveLeft || 10) - 1);
+      state.energyTick = (state.energyTick || 0) + 1;
+      if (state.energyTick % 3 === 0 && (state.career.energy ?? 100) < 100) {
+        setEnergy((state.career.energy ?? 100) + 1);
+        const energyNodes = document.querySelectorAll(".stat");
+        energyNodes.forEach((node) => {
+          const label = node.querySelector("span");
+          const value = node.querySelector("b");
+          const bar = node.querySelector(".bar i");
+          if (label?.textContent === "Энергия" && value) {
+            value.textContent = `${state.career.energy}%`;
+            if (bar) bar.style.width = `${state.career.energy}%`;
+          }
+        });
+        const careerBar = document.querySelector(".energy-bar i");
+        if (careerBar) careerBar.style.width = `${state.career.energy}%`;
+      }
       const live = $("#liveCount");
       if (live) live.textContent = `Обновление через ${state.liveLeft}с`;
     }, 1000);
@@ -1887,7 +2028,7 @@
       state.cooldowns[id] = false;
       return toast("Мало энергии персонажа");
     }
-    state.career.energy -= energyCost;
+    setEnergy((state.career.energy ?? 100) - energyCost);
     const fail = Math.random() < 0.25;
     shiftPlayerSubs(fail ? -Math.round(Math.abs(act.subs) * 0.4) : act.subs);
     state.hype += fail ? 20 : act.hype;
@@ -1900,14 +2041,29 @@
   function reactFeed(id, kind) {
     const item = state.feed.find((row, index) => (row.id || String(index)) === String(id));
     if (!item) return;
-    if (kind === "like") { item.likes = (item.likes || 0) + 1; state.hype += 12; state.loyalty = Math.min(100, state.loyalty + 1); toast("Лайк поставлен"); }
-    if (kind === "dislike") { item.dislikes = (item.dislikes || 0) + 1; state.hate = Math.min(100, state.hate + 2); toast("Дизлайк поставлен"); }
+    if (kind === "like") {
+      if (item.likedByMe) return toast("Ты уже поставил лайк этому событию");
+      item.likedByMe = true;
+      item.likes = (item.likes || 0) + 1;
+      state.hype += 12;
+      state.loyalty = Math.min(100, state.loyalty + 1);
+      toast("Лайк поставлен");
+    }
+    if (kind === "dislike") {
+      if (item.dislikedByMe) return toast("Ты уже поставил дизлайк этому событию");
+      item.dislikedByMe = true;
+      item.dislikes = (item.dislikes || 0) + 1;
+      state.hate = Math.min(100, state.hate + 2);
+      toast("Дизлайк поставлен");
+    }
     if (kind === "comment") {
       const text = "Чат ответил: сезон ещё не закрыт.";
       item.comments = [...(item.comments || []), text];
       state.hype += 8;
     }
     if (kind === "diss") {
+      if (item.dissReplied) return toast("На этот дисс ты уже ответил");
+      item.dissReplied = true;
       item.comments = [...(item.comments || []), "Ответ на дисс ушёл в ленту."];
       state.hate += 4;
       state.hype += 30;
@@ -1955,7 +2111,6 @@
       const list = $("#feedList");
       if (list) list.innerHTML = state.feed.slice(0, 12).map(feedCard).join("");
       save();
-      render();
     }, 12000);
   }
 
@@ -2032,6 +2187,18 @@
   });
 
   window.addEventListener("DOMContentLoaded", () => {
+    setEnergy(Math.min(state.career.energy ?? 100, state.social.energy ?? 100));
+    if (state.logicRev !== 8) {
+      SLAY.NOMINATIONS.forEach((nom) => {
+        state.rankings[nom.id] = nom.nominees.map((row) => ({ id: row.id, votes: row.votes }));
+      });
+      state.logicRev = 8;
+    }
+    if (state.onboarded) {
+      randomizeGuestNik();
+      ensurePlayerInNominations();
+      refreshNominationRosters();
+    }
     startParticles();
     startFeed();
     startLiveEngine();
