@@ -111,13 +111,41 @@ const POP_NOW = {
   timati: 60, milokhin: 70, karna: 74, instasamka: 76, klavakoka: 71, lololoshka: 66, kompot: 63, mamix: 68
 };
 
+const PLATFORM_REACH = { YouTube: 1, TikTok: 1.34, Twitch: 0.63, Kick: 0.49 };
+
 SLAY.popularityOf = function popularityOf(person) {
   if (!person) return 40;
   if (Number.isFinite(Number(person.pop))) return Math.max(1, Math.min(100, Math.round(Number(person.pop))));
   if (POP_NOW[person.id]) return POP_NOW[person.id];
-  const subs = Math.max(10000, person.subs || 100000);
-  const legacy = subs >= 8000000 ? 54 : subs >= 3000000 ? 62 : 48;
-  return Math.max(18, Math.min(88, legacy + ((person.rank || 200) < 80 ? 8 : 0)));
+  const roll = hashSeed(`${person.id || person.name}-pop`) % 100;
+  if (person.real) return 56 + (roll % 22);
+  return 26 + (roll % 38);
+};
+
+SLAY.audienceScaleOf = function audienceScaleOf(person) {
+  if (!person) return 0;
+  const reach = PLATFORM_REACH[person.platform] || 0.82;
+  const wobble = 0.9 + (hashSeed(`${person.id || person.name}-scale`) % 19) / 100;
+  return Math.max(1000, Math.round((person.subs || 0) * reach * wobble));
+};
+
+SLAY.rankRoster = function rankRoster(roster) {
+  roster.forEach((person) => {
+    if (!Number.isFinite(Number(person.pop))) person.pop = SLAY.popularityOf(person);
+    person.scale = SLAY.audienceScaleOf(person);
+  });
+  [...roster].sort((a, b) => (b.subs || 0) - (a.subs || 0) || String(a.id).localeCompare(String(b.id))).forEach((person, index) => {
+    person.rank = index + 1;
+    person.rankSubs = index + 1;
+    person.tier = tierOf(index + 1);
+  });
+  [...roster].sort((a, b) => SLAY.popularityOf(b) - SLAY.popularityOf(a) || (b.scale || 0) - (a.scale || 0) || (b.subs || 0) - (a.subs || 0)).forEach((person, index) => {
+    person.rankPop = index + 1;
+  });
+  [...roster].sort((a, b) => (b.scale || 0) - (a.scale || 0) || (b.subs || 0) - (a.subs || 0)).forEach((person, index) => {
+    person.rankScale = index + 1;
+  });
+  return roster;
 };
 
 const EXTRA_REAL = [
@@ -337,17 +365,15 @@ SLAY.generateFullRoster = function generateFullRoster() {
   const roster = [...known, ...generated]
     .sort((a, b) => b.subs - a.subs)
     .slice(0, 500)
-    .map((person, index) => ({
+    .map((person) => ({
       ...person,
-      rank: index + 1,
-      tier: tierOf(index + 1),
-      pop: SLAY.popularityOf({ ...person, rank: index + 1 })
+      pop: SLAY.popularityOf(person)
     }));
 
   for (let i = 1; i < roster.length; i += 1) {
     if (roster[i].subs >= roster[i - 1].subs) roster[i].subs = roster[i - 1].subs - 1;
   }
-  return roster;
+  return SLAY.rankRoster(roster);
 };
 
 SLAY.mulberry32 = mulberry32;
@@ -409,10 +435,10 @@ SLAY.rebuildCatalog = function rebuildCatalog(edits = {}, extras = []) {
   for (let i = 1; i < roster.length; i += 1) {
     if (roster[i].subs >= roster[i - 1].subs) roster[i].subs = roster[i - 1].subs - 1;
   }
+  SLAY.rankRoster(roster);
   SLAY.CATALOG = roster;
   SLAY.PEOPLE = roster;
   SLAY.PLAYABLE_IDS = roster.map((p) => p.id);
-  roster.forEach((person) => { person.pop = person.pop || SLAY.popularityOf(person); });
   return roster;
 };
 

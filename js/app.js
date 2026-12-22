@@ -83,9 +83,11 @@
     catalogSearch: "",
     catalogSquad: "all",
     catalogPlatform: "all",
-    catalogSort: "subs",
+    catalogSort: "pop",
     catalogPage: 1,
+    playSort: "pop",
     playPage: 1,
+    ranksRev: 2,
     seasonSeed: "",
     soundOn: true,
     career: { subs: 120000, pop: 55, actions: 0, energy: 100, done: {} },
@@ -160,12 +162,30 @@
     return allPeople().find((p) => p.id === id);
   }
 
+  function sortPeople(list, mode) {
+    const copy = [...list];
+    if (mode === "subs") return copy.sort((a, b) => (b.subs || 0) - (a.subs || 0) || (a.rankSubs || 999) - (b.rankSubs || 999));
+    if (mode === "scale") return copy.sort((a, b) => SLAY.audienceScaleOf(b) - SLAY.audienceScaleOf(a) || (b.subs || 0) - (a.subs || 0));
+    return copy.sort((a, b) => SLAY.popularityOf(b) - SLAY.popularityOf(a) || SLAY.audienceScaleOf(b) - SLAY.audienceScaleOf(a) || (b.subs || 0) - (a.subs || 0));
+  }
+
+  function topRank(person, mode) {
+    if (!person) return "—";
+    if (mode === "subs") return person.rankSubs || person.rank || "—";
+    if (mode === "scale") return person.rankScale || "—";
+    return person.rankPop || "—";
+  }
+
+  function topFilters(active, attr) {
+    return `<div class="top-filters">
+      <button class="btn ${active === "subs" ? "btn-gold" : "btn-ghost"}" type="button" data-${attr}="subs">Топ по подписчикам</button>
+      <button class="btn ${active === "pop" ? "btn-gold" : "btn-ghost"}" type="button" data-${attr}="pop">Топ по популярности</button>
+      <button class="btn ${active === "scale" ? "btn-gold" : "btn-ghost"}" type="button" data-${attr}="scale">Топ по масштабу аудитории</button>
+    </div>`;
+  }
+
   function rerankCatalog() {
-    SLAY.CATALOG.sort((a, b) => (b.subs || 0) - (a.subs || 0));
-    SLAY.CATALOG.forEach((person, index) => {
-      person.rank = index + 1;
-      if (!person.round) person.tier = SLAY.tierOf(index + 1);
-    });
+    SLAY.rankRoster(SLAY.CATALOG);
     SLAY.PEOPLE = SLAY.CATALOG;
     SLAY.PLAYABLE_IDS = SLAY.CATALOG.map((p) => p.id);
   }
@@ -206,6 +226,11 @@
       if (!raw) return bootSeason(defaultState());
       const parsed = JSON.parse(raw);
       const base = defaultState();
+      if (parsed.ranksRev !== 2) {
+        parsed.playSort = "pop";
+        parsed.catalogSort = "pop";
+        parsed.ranksRev = 2;
+      }
       return bootSeason({
         ...base,
         ...parsed,
@@ -957,12 +982,12 @@
 
   function filteredPlayable() {
     const q = (state.search || "").trim().toLowerCase();
-    return SLAY.PLAYABLE_IDS.map(person).filter((p) => {
+    return sortPeople(SLAY.PLAYABLE_IDS.map(person).filter((p) => {
       if (!p) return false;
       if (!q) return true;
       const hay = `${p.name} ${p.nick} ${squadMeta(p.squad).name} ${p.platform || ""} ${p.genre || ""} ${SEARCH_ALIASES[p.id] || ""}`.toLowerCase();
       return hay.includes(q);
-    });
+    }), state.playSort || "pop");
   }
 
   function pageSlice(list, page, size = 24) {
@@ -1030,14 +1055,15 @@
             <input id="starSearch" value="${esc(state.search || "")}" placeholder="Найти участника: Сатир, Лёха, Раговский...">
             <button class="btn btn-gold search-btn" id="starSearchBtn" type="button" aria-label="Поиск">🔍</button>
           </div>
-          <p class="small muted">Состав сезона: ${SLAY.CATALOG.length} блогеров. Найдено: ${playable.length}. Нажми на карточку, чтобы играть за эту звезду.</p>
+          ${topFilters(state.playSort || "pop", "play-sort")}
+          <p class="small muted">Состав сезона: ${SLAY.CATALOG.length} блогеров. Найдено: ${playable.length}. Сейчас открыт ${state.playSort === "subs" ? "топ по подписчикам" : state.playSort === "scale" ? "топ по масштабу аудитории" : "топ по популярности"}. Нажми на карточку, чтобы играть за эту звезду.</p>
           <div class="actions"><button class="btn btn-magenta" id="openRoundBlogger" type="button">+ Создать своего блогера (на этот раунд)</button></div>
           ${(state.roundBloggers || []).length ? `<p class="small muted">Свои на этот раунд: ${state.roundBloggers.map((b) => esc(b.name)).join(", ")}</p>` : ""}
           <div class="people-grid">${playShown.map((p) => `
             <button class="person-pick specular ${state.profile.kind === "real" && state.profile.personId === p.id ? "on" : ""} frame-${p.tier || "RISING"}" data-person="${p.id}">
               ${imgPerson(p)}
               <strong>${esc(p.name)}</strong>
-              <span class="small muted">#${p.rank || "—"} · поп. ${SLAY.popularityOf(p)} · ${esc(squadMeta(p.squad).name)}</span>
+              <span class="small muted">#${topRank(p, state.playSort || "pop")} · ${formatSubs(p.subs || 0)} · поп. ${SLAY.popularityOf(p)} · охват ${formatSubs(SLAY.audienceScaleOf(p))}</span>
               <span class="tier tier-${p.tier || "RISING"}">${p.tier || "RISING"}</span>
             </button>`).join("")}</div>
           <div class="pager">
@@ -1105,6 +1131,11 @@
     if (playPrev) playPrev.onclick = () => { state.playPage = Math.max(1, (state.playPage || 1) - 1); render(); };
     const playNext = $("#playNext");
     if (playNext) playNext.onclick = () => { state.playPage = (state.playPage || 1) + 1; render(); };
+    $$("[data-play-sort]").forEach((btn) => btn.onclick = () => {
+      state.playSort = btn.dataset.playSort;
+      state.playPage = 1;
+      render();
+    });
     const nick = $("#nickInput");
     if (nick) nick.oninput = () => { state.profile.nickname = nick.value; };
     const squad = $("#squadInput");
@@ -1411,13 +1442,11 @@
       if (!q) return true;
       return `${p.name} ${p.nick} ${squadMeta(p.squad).name} ${p.platform || ""} ${p.genre || ""} ${SEARCH_ALIASES[p.id] || ""}`.toLowerCase().includes(q);
     });
-    if (state.catalogSort === "subs") list = [...list].sort((a, b) => (b.subs || 0) - (a.subs || 0));
-    if (state.catalogSort === "pop") list = [...list].sort((a, b) => SLAY.popularityOf(b) - SLAY.popularityOf(a));
     if (state.catalogSort === "random") {
       const rand = SLAY.mulberry32(SLAY.hashSeed(`${state.seasonSeed}-catalog`));
-      list = [...list].sort(() => rand() - 0.5);
+      return [...list].sort(() => rand() - 0.5);
     }
-    return list;
+    return sortPeople(list, state.catalogSort || "pop");
   }
 
   function catalogView() {
@@ -1427,7 +1456,8 @@
     const shown = pageSlice(list, state.catalogPage || 1);
     return `<section class="glass panel">
       <h2>Каталог 500 · СНГ</h2>
-      <p class="lead">Рейтинг сезона от #1 до #${SLAY.CATALOG.length}. Ищи по нику, имени, скваду и платформе.</p>
+      <p class="lead">Три разных топа: подписчики, текущая популярность и масштаб аудитории. Ищи по нику, имени, скваду и платформе.</p>
+      ${topFilters(state.catalogSort === "random" ? "" : (state.catalogSort || "pop"), "catalog-sort")}
       <div class="search-row">
         <input id="catalogSearch" value="${esc(state.catalogSearch || "")}" placeholder="Найти любого: Сатир, Лёха, Бузова...">
         <button class="btn btn-gold search-btn" id="catalogSearchBtn" type="button" aria-label="Поиск">🔍</button>
@@ -1436,8 +1466,9 @@
         <label>Сквад<select id="catalogSquad"><option value="all">Все сквады</option>${Object.values(SLAY.SQUADS).map((s) => `<option value="${s.id}" ${state.catalogSquad === s.id ? "selected" : ""}>${s.name}</option>`).join("")}</select></label>
         <label>Платформа<select id="catalogPlatform"><option value="all">Все платформы</option>${["Twitch","YouTube","TikTok","Kick"].map((p) => `<option ${state.catalogPlatform === p ? "selected" : ""}>${p}</option>`).join("")}</select></label>
         <label>Сортировка<select id="catalogSort">
-          <option value="subs" ${state.catalogSort === "subs" ? "selected" : ""}>По подписчикам #1→#500</option>
+          <option value="subs" ${state.catalogSort === "subs" ? "selected" : ""}>По подписчикам</option>
           <option value="pop" ${state.catalogSort === "pop" ? "selected" : ""}>По популярности</option>
+          <option value="scale" ${state.catalogSort === "scale" ? "selected" : ""}>По масштабу аудитории</option>
           <option value="random" ${state.catalogSort === "random" ? "selected" : ""}>Случайный порядок</option>
         </select></label>
         <label>Админ<button class="btn ${state.admin ? "btn-lime" : "btn-ghost"}" id="toggleAdmin">${state.admin ? "Админ включён" : "Включить админ-режим"}</button></label>
@@ -1447,7 +1478,7 @@
         <article class="glass catalog-card specular frame-${p.tier || "RISING"}">
           ${imgPerson(p)}
           <strong>${esc(p.name)}</strong>
-          <div class="small muted">#${p.rank || "фон"} · ${formatSubs(p.subs || 0)} · поп. ${SLAY.popularityOf(p)} · ${esc(p.platform || "сцена")}</div>
+          <div class="small muted">#${topRank(p, state.catalogSort === "random" ? "subs" : (state.catalogSort || "pop"))} · ${formatSubs(p.subs || 0)} подп. · поп. ${SLAY.popularityOf(p)} · охват ${formatSubs(SLAY.audienceScaleOf(p))}</div>
           <div class="small muted">${esc(squadMeta(p.squad).name)}${p.npc ? " · фон" : ""} · ${esc(p.genre || "")}</div>
           <span class="tier tier-${p.tier || "RISING"}">${p.tier || "NPC"}</span>
           <label class="btn btn-ghost" style="margin-top:8px;display:inline-block">Своё фото<input type="file" accept="image/*" hidden data-replace="${p.id}"></label>
@@ -1712,6 +1743,11 @@
     if (catalogPlatform) catalogPlatform.onchange = () => { state.catalogPlatform = catalogPlatform.value; state.catalogPage = 1; render(); };
     const catalogSort = $("#catalogSort");
     if (catalogSort) catalogSort.onchange = () => { state.catalogSort = catalogSort.value; state.catalogPage = 1; render(); };
+    $$("[data-catalog-sort]").forEach((btn) => btn.onclick = () => {
+      state.catalogSort = btn.dataset.catalogSort;
+      state.catalogPage = 1;
+      render();
+    });
     const catalogPrev = $("#catalogPrev");
     if (catalogPrev) catalogPrev.onclick = () => { state.catalogPage = Math.max(1, (state.catalogPage || 1) - 1); render(); };
     const catalogNext = $("#catalogNext");
