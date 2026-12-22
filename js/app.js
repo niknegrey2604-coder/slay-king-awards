@@ -1013,27 +1013,7 @@
           <button class="choice ${state.profile.kind === "real" ? "on" : ""}" data-kind="real"><strong>Играть за звезду</strong><span class="muted">Поиск по всему хайповому составу.</span></button>
           <button class="choice ${state.profile.kind === "custom" ? "on" : ""}" data-kind="custom"><strong>Создать своего</strong><span class="muted">Ник, пол, направления, подписчики и популярность.</span></button>
         </div>
-        ${state.profile.kind === "real" ? `
-          <div class="search-row">
-            <input id="starSearch" value="${esc(state.search || "")}" placeholder="Найти участника: Сатир, Лёха, Раговский...">
-            <button class="btn btn-gold search-btn" id="starSearchBtn" type="button" aria-label="Поиск">🔍</button>
-          </div>
-          <p class="small muted">Найдено: ${playable.length}. Выбери звезду и нажми «Продолжить».</p>
-          <div class="actions"><button class="btn btn-magenta" id="openRoundBlogger" type="button">+ Создать своего блогера (на этот раунд)</button></div>
-          ${(state.roundBloggers || []).length ? `<p class="small muted">Свои на этот раунд: ${state.roundBloggers.map((b) => esc(b.name)).join(", ")}</p>` : ""}
-          <div class="people-grid">${playShown.map((p) => `
-            <button class="person-pick specular ${state.profile.personId === p.id ? "on" : ""} frame-${p.tier || "RISING"}" data-person="${p.id}">
-              ${imgPerson(p)}
-              <strong>${esc(p.name)}</strong>
-              <span class="small muted">#${p.rank || "—"} · поп. ${SLAY.popularityOf(p)} · ${esc(squadMeta(p.squad).name)}</span>
-              <span class="tier tier-${p.tier || "RISING"}">${p.tier || "RISING"}</span>
-            </button>`).join("")}</div>
-          <div class="pager">
-            <button class="btn btn-ghost" id="playPrev" type="button">Назад</button>
-            <span class="small muted">Стр. ${state.playPage || 1} / ${playPages}</span>
-            <button class="btn btn-ghost" id="playNext" type="button">Показать ещё</button>
-          </div>
-        ` : `
+        ${state.profile.kind === "custom" ? `
           <div class="form-row">
             <label>Никнейм<input id="nickInput" maxlength="24" value="${state.profile.nickname === "Бустер" ? "" : state.profile.nickname}" placeholder="Например, KingOfChat"></label>
             <label>Пол<select id="genderInput"><option value="m" ${state.profile.gender !== "f" ? "selected" : ""}>Мужской</option><option value="f" ${state.profile.gender === "f" ? "selected" : ""}>Женский</option></select></label>
@@ -1045,7 +1025,26 @@
           <div class="dir-grid">${DIRECTIONS.filter(([id]) => id !== "queen" || state.profile.gender === "f").map(([id, label]) => `<label><input type="checkbox" data-dir="${id}" ${(state.profile.dirs || []).includes(id) ? "checked" : ""}> ${label}</label>`).join("")}</div>
           <div class="actions"><label class="btn btn-ghost">Загрузить своё фото<input id="customPhoto" type="file" accept="image/*" hidden></label></div>
           ${state.profile.avatar ? `<img src="${state.profile.avatar}" alt="аватар" style="width:96px;height:96px;border-radius:18px;margin-top:12px;object-fit:cover">` : ""}
-        `}
+        ` : ""}
+          <div class="search-row">
+            <input id="starSearch" value="${esc(state.search || "")}" placeholder="Найти участника: Сатир, Лёха, Раговский...">
+            <button class="btn btn-gold search-btn" id="starSearchBtn" type="button" aria-label="Поиск">🔍</button>
+          </div>
+          <p class="small muted">Состав сезона: ${SLAY.CATALOG.length} блогеров. Найдено: ${playable.length}. Нажми на карточку, чтобы играть за эту звезду.</p>
+          <div class="actions"><button class="btn btn-magenta" id="openRoundBlogger" type="button">+ Создать своего блогера (на этот раунд)</button></div>
+          ${(state.roundBloggers || []).length ? `<p class="small muted">Свои на этот раунд: ${state.roundBloggers.map((b) => esc(b.name)).join(", ")}</p>` : ""}
+          <div class="people-grid">${playShown.map((p) => `
+            <button class="person-pick specular ${state.profile.kind === "real" && state.profile.personId === p.id ? "on" : ""} frame-${p.tier || "RISING"}" data-person="${p.id}">
+              ${imgPerson(p)}
+              <strong>${esc(p.name)}</strong>
+              <span class="small muted">#${p.rank || "—"} · поп. ${SLAY.popularityOf(p)} · ${esc(squadMeta(p.squad).name)}</span>
+              <span class="tier tier-${p.tier || "RISING"}">${p.tier || "RISING"}</span>
+            </button>`).join("")}</div>
+          <div class="pager">
+            <button class="btn btn-ghost" id="playPrev" type="button">Назад</button>
+            <span class="small muted">Стр. ${state.playPage || 1} / ${playPages}</span>
+            <button class="btn btn-ghost" id="playNext" type="button">Показать ещё</button>
+          </div>
       ` : ""}
       ${step === 2 ? `
         <div class="choice-grid">
@@ -1075,6 +1074,8 @@
     });
     $$("[data-person]").forEach((btn) => btn.onclick = () => {
       const p = person(btn.dataset.person);
+      if (!p) return;
+      state.profile.kind = "real";
       state.profile.personId = p.id;
       state.profile.nickname = p.name;
       state.profile.squad = p.squad;
@@ -2288,8 +2289,8 @@
     setEnergy(Math.min(state.career.energy ?? 100, state.social.energy ?? 100));
     if (state.profile.personId === "niknegrey" || state.profile.nickname === "NikNegrey") {
       state.onboarded = false;
-      state.profile.kind = "custom";
-      state.profile.personId = "custom";
+      state.profile.kind = "real";
+      state.profile.personId = "";
       state.profile.nickname = "";
     }
     if (state.logicRev !== 9) {
