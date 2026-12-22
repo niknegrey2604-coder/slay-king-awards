@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SLAY KING: AWARDS & SIMULATOR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Montserrat:wght@500;700&family=Unbounded:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css?v=3">
+</head>
+<body>
+  <div class="bg-gradient"></div>
+  <canvas id="particles"></canvas>
+  <div class="spotlight"></div>
+  <div class="grain"></div>
+
+  <div class="app">
+    <section id="onboard" class="onboard"></section>
+
+    <section id="shell" class="shell">
+      <header id="hud" class="hud"></header>
+      <div class="layout">
+        <aside class="side" id="sideNav"></aside>
+        <main class="main" id="main"></main>
+        <aside class="feed glass">
+          <h3>Слив в Telegram</h3>
+          <div class="feed-list" id="feedList"></div>
+        </aside>
+      </div>
+      <nav class="mobile-nav" id="mobileNav"></nav>
+    </section>
+  </div>
+
+  <div id="modal" class="modal hidden"></div>
+  <div id="ceremony" class="ceremony hidden"></div>
+  <div id="toasts" class="toast-wrap"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="js/data.js?v=3"></script>
+  <script src="js/app.js?v=3"></script>
+</body>
+</html>
