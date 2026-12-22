@@ -874,18 +874,38 @@
     const rows = SLAY.NOMINATIONS.map((nom) => {
       const my = state.votes[nom.id] ? nomineeView(nom, state.votes[nom.id]).title : "без голоса";
       const win = nomineeView(nom, state.ceremonyResults[nom.id]).title;
-      return `<div class="feed-item"><b>${nom.title}</b><br>Ты: ${my}<br>Победил: ${win}</div>`;
+      return `<button class="feed-item cert-nom" type="button" data-cert-nom="${nom.id}"><b>${nom.title}</b><br>Ты: ${my}<br>Победил: ${win}<br><span class="small muted">Нажми, чтобы открыть топ 20</span></button>`;
     }).join("");
     return `<div class="cert">
       <div class="brand-kicker">Итоговая карточка</div>
       <h2>Твой вердикт SLAY KING</h2>
-      <p class="lead">${currentPlayerPerson().name} · ${state.profile.role === "judge" ? "главный судья" : "номинант"} · ${playerPlace()}</p>
+      <p class="lead">${currentPlayerPerson().name} · ${state.profile.role === "judge" ? "главный судья" : "номинант"} · ${playerPlace()}. После оглашения нажми на номинацию и смотри её топ 20.</p>
       <div class="feed-list">${rows}</div>
       <div class="actions">
         <button class="btn btn-gold" id="copyCert">Скопировать итоги</button>
         <button class="btn btn-magenta" id="replay">Сыграть заново</button>
         <button class="btn btn-ghost" id="closeCert">На главную</button>
       </div>
+    </div>`;
+  }
+
+  function ceremonyTopHtml(nomId) {
+    const nom = nomById[nomId] || SLAY.NOMINATIONS[0];
+    const rows = sortedNominees(nom.id).slice(0, 20).map((row, i) => {
+      const view = nomineeView(nom, row.id);
+      const pct = normalizedPercents(nom.id)[row.id] || "0.0";
+      return `<div class="rank-row ${i === 0 ? "leader" : ""}">
+        <div class="place">${i + 1}</div>
+        ${view.photoHtml}
+        <div class="rank-info"><b>${esc(view.title)}</b><span class="small muted">${esc(view.sub)} · ${pct}%</span><div class="progress"><i style="width:${pct}%"></i></div></div>
+      </div>`;
+    }).join("");
+    return `<div class="cert">
+      <button class="btn btn-ghost" id="backCert" type="button">← Ко всем итогам</button>
+      <div class="brand-kicker" style="margin-top:12px">Топ 20 номинации</div>
+      <h2>${esc(nom.title)}</h2>
+      <p class="lead">${esc(nom.blurb)}</p>
+      <div class="rank-list" style="margin-top:16px">${rows}</div>
     </div>`;
   }
 
@@ -2305,6 +2325,13 @@
       $("#ceremony").classList.add("hidden");
       state.view = "home";
       render();
+    }
+    const certNom = e.target.closest("[data-cert-nom]");
+    if (certNom && state.ceremonyDone) {
+      $("#ceremony").innerHTML = ceremonyTopHtml(certNom.dataset.certNom);
+    }
+    if (e.target.id === "backCert") {
+      $("#ceremony").innerHTML = certificateHtml();
     }
   });
 

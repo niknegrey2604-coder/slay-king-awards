@@ -369,6 +369,8 @@ input:focus, select:focus { border-color: var(--cyan); }
   border-radius: 24px; padding: 22px; width: min(760px, 100%); max-height: 88vh; overflow: auto;
   backdrop-filter: blur(28px) saturate(180%); box-shadow: var(--glass-shadow);
 }
+.cert-nom { width: 100%; text-align: left; color: inherit; cursor: pointer; }
+.cert .rank-row { text-align: left; }
 .shake { animation: shake .45s linear; }
 @keyframes shake {
   20% { transform: translate(-8px, 2px); }

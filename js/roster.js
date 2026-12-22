@@ -457,9 +457,87 @@ function pickUnique(rand, pool, count, taken) {
   return out;
 }
 
+function fillSpecialNomination(nom, rand, catalog) {
+  const need = 20 - nom.nominees.length;
+  if (need <= 0) return;
+  const ranked = [...catalog].sort((a, b) => SLAY.popularityOf(b) - SLAY.popularityOf(a) || (b.subs || 0) - (a.subs || 0));
+  if (nom.type === "squad") {
+    SLAY.SQUAD_ENTRIES = SLAY.SQUAD_ENTRIES.filter((squad) => !String(squad.id).startsWith("sq-gen-"));
+    const used = new Set(SLAY.SQUAD_ENTRIES.flatMap((squad) => squad.members));
+    const pool = ranked.filter((person) => !used.has(person.id));
+    for (let i = 0; i < need && pool.length >= 3; i += 1) {
+      const members = pool.splice(0, 3);
+      const squad = {
+        id: `sq-gen-${i + 1}`,
+        name: `СБОРНАЯ ${members[0].name.toUpperCase()}`,
+        captain: members[0].id,
+        members: members.map((person) => person.id),
+        votes: Math.round(72000 - i * 1800 + rand() * 2400)
+      };
+      SLAY.SQUAD_ENTRIES.push(squad);
+      nom.nominees.push({ id: squad.id, votes: squad.votes });
+    }
+  }
+  if (nom.type === "duo") {
+    SLAY.DUOS = SLAY.DUOS.filter((duo) => !String(duo.id).startsWith("duo-gen-"));
+    const used = new Set(SLAY.DUOS.flatMap((duo) => [duo.a, duo.b]));
+    const pool = ranked.filter((person) => !used.has(person.id));
+    for (let i = 0; i < need && pool.length >= 2; i += 1) {
+      const a = pool.shift();
+      const b = pool.shift();
+      const duo = {
+        id: `duo-gen-${i + 1}`,
+        a: a.id,
+        b: b.id,
+        label: `${a.name} × ${b.name}`,
+        votes: Math.round(78000 - i * 1700 + rand() * 2200)
+      };
+      SLAY.DUOS.push(duo);
+      nom.nominees.push({ id: duo.id, votes: duo.votes });
+    }
+  }
+  if (nom.type === "meme") {
+    SLAY.MEMES = SLAY.MEMES.filter((meme) => !String(meme.id).startsWith("meme-gen-"));
+    const used = new Set(SLAY.MEMES.map((meme) => meme.person));
+    const pool = ranked.filter((person) => !used.has(person.id));
+    for (let i = 0; i < need && pool.length; i += 1) {
+      const person = pool.shift();
+      const meme = {
+        id: `meme-gen-${i + 1}`,
+        person: person.id,
+        quote: person.quote || `${person.name} снова в чате`,
+        votes: Math.round(76000 - i * 1600 + rand() * 2000)
+      };
+      SLAY.MEMES.push(meme);
+      nom.nominees.push({ id: meme.id, votes: meme.votes });
+    }
+  }
+  if (nom.type === "track") {
+    SLAY.TRACKS = SLAY.TRACKS.filter((track) => !String(track.id).startsWith("tr-gen-"));
+    const used = new Set(SLAY.TRACKS.map((track) => track.id));
+    const pool = ranked.filter((person) => (person.tags || []).includes("music") || person.squad === "music" || SLAY.popularityOf(person) >= 60);
+    for (let i = 0; i < need && pool.length; i += 1) {
+      const person = pool.shift();
+      const track = {
+        id: `tr-gen-${i + 1}`,
+        person: person.id,
+        title: `${person.name} — Сезонный трек`,
+        votes: Math.round(74000 - i * 1500 + rand() * 2000)
+      };
+      if (used.has(track.id)) continue;
+      SLAY.TRACKS.push(track);
+      nom.nominees.push({ id: track.id, votes: track.votes });
+    }
+  }
+}
+
 SLAY.applySeason = function applySeason(seed) {
   const rand = mulberry32(hashSeed(seed));
   const catalog = SLAY.CATALOG;
+  SLAY.SQUAD_ENTRIES = SLAY.SQUAD_ENTRIES.filter((squad) => !String(squad.id).startsWith("sq-gen-"));
+  SLAY.DUOS = SLAY.DUOS.filter((duo) => !String(duo.id).startsWith("duo-gen-"));
+  SLAY.MEMES = SLAY.MEMES.filter((meme) => !String(meme.id).startsWith("meme-gen-"));
+  SLAY.TRACKS = SLAY.TRACKS.filter((track) => !String(track.id).startsWith("tr-gen-"));
   SLAY.NOMINATIONS = SLAY.BASE_NOMINATIONS.map((base) => {
     const nom = { ...base, nominees: base.nominees.map((row) => ({ ...row })) };
     if (nom.type === "person") {
@@ -472,13 +550,13 @@ SLAY.applySeason = function applySeason(seed) {
         const score = (pop * 12 + reach) * (tags.length ? (tagHit ? 1.35 : 0.42) : 1) + (baseHit ? 18 : 0);
         return { id: person.id, score, rank: person.rank || 999, pop };
       }).sort((a, b) => b.score - a.score);
-      const leaders = scored.slice(0, 8).map((row) => row.id);
+      const leaders = scored.slice(0, 16).map((row) => row.id);
       const taken = new Set(leaders);
       const darkPool = scored.filter((row) => row.pop >= 55 && row.rank >= 20 && !taken.has(row.id)).map((row) => row.id);
-      const horses = pickUnique(rand, darkPool, 2, taken);
+      const horses = pickUnique(rand, darkPool, 4, taken);
       let ids = [...leaders, ...horses];
-      if (ids.length < 10) ids = ids.concat(pickUnique(rand, scored.map((row) => row.id), 10 - ids.length, new Set(ids)));
-      ids = ids.slice(0, 10);
+      if (ids.length < 20) ids = ids.concat(pickUnique(rand, scored.map((row) => row.id), 20 - ids.length, new Set(ids)));
+      ids = ids.slice(0, 20);
       nom.nominees = ids.map((id) => {
         const person = catalog.find((item) => item.id === id);
         const pop = SLAY.popularityOf(person);
@@ -488,6 +566,7 @@ SLAY.applySeason = function applySeason(seed) {
     } else {
       const votes = nom.nominees.map((row) => Math.round(row.votes * (0.72 + rand() * 0.55)));
       nom.nominees = nom.nominees.map((row, i) => ({ ...row, votes: votes[i] }));
+      fillSpecialNomination(nom, rand, catalog);
     }
     return nom;
   });
